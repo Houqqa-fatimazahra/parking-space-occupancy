@@ -12,6 +12,7 @@ Détection automatique des places de parking **libres** et **occupées** à part
 | **Caractéristiques** | Texture LBP et forme HOG |
 | **Modèle** | SVM linéaire, `LinearSVC` de Scikit-Learn |
 | **Autrices** | Fatima Zahra Houqqa et Oumaima Channani |
+| **Encadrante** | Pr. Houda Orchi, EMSI |
 
 ## Présentation du projet
 
@@ -172,8 +173,6 @@ Part des décisions de test qui changent quand on simule une difficulté : 13,8 
 
 Les valeurs exactes sont dans `resultats/mesures_test.json` et `resultats/mesures_validation.json`. Avec le dataset complet, relancez `masques`, `entrainer` et `evaluer` : les chiffres changeront.
 
-La présentation interactive a été réalisée avant cet entraînement. Elle affiche donc « Non précisé » à la place des mesures.
-
 ### Parking annoté
 
 ![Parking annoté par le modèle](docs/captures/parking_annote.jpg)
@@ -200,8 +199,7 @@ parking-space-occupancy/
 ├── masques/                   masques fixes, un JSON par position de caméra
 ├── resultats/                 mesures obtenues
 ├── tests/                     un fichier de test par module
-├── rapport/                   rapport du projet (Word et PDF)
-├── presentation/              présentation PowerPoint
+├── rapport/                   rapport du projet (LaTeX et PDF)
 └── docs/
     ├── index.html             présentation interactive
     └── captures/              images de ce README
