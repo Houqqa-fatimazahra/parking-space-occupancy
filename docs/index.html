@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La spirale du projet – Détection de l'occupation des places de parking</title>
+<meta name="description" content="Application pédagogique : comprendre, étape par étape, comment LBP, HOG et un SVM linéaire distinguent une place de parking libre d'une place occupée.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --nuit:#0A1430; --nuit-2:#0F1C40; --nuit-3:#172853; --trait:#2A3D70;
+  --craie:#F1F5FF; --texte:#D3DCF2; --sourd:#9FB0D6;
+  --libre:#4BE0A0; --occupee:#FF7583;
+  --phase:#5CC2FF;
+  --titre:"Space Grotesk",system-ui,sans-serif; --corps:"Inter",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--nuit);color:var(--texte);font:400 16px/1.6 var(--corps);
+  display:grid;grid-template:auto minmax(0,1fr)/280px minmax(0,1fr) minmax(400px,31vw);
+  grid-template-areas:"tete tete tete" "liste scene fiche";height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--craie);outline-offset:2px}
+h1,h2,h3{font-family:var(--titre);color:var(--craie);margin:0;text-wrap:balance}
+
+/* En-tête et progression */
+.tete{grid-area:tete;display:flex;align-items:center;gap:12px 32px;padding:14px 24px;border-bottom:1px solid var(--trait)}
+.tete h1{font-size:21px;line-height:1.25;font-weight:600;letter-spacing:-.01em;flex:1}
+.progres{display:flex;align-items:center;gap:14px;flex:0 1 420px}
+.progres-texte{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--craie)}
+.rail{flex:1;display:flex;gap:3px;height:10px}
+.rail i{flex:1;background:var(--nuit-3);transform:skewX(-20deg);transition:background .3s}
+.rail i.fait{background:var(--c)}
+
+/* Liste : chaque étape est une place peinte au sol */
+.liste{grid-area:liste;overflow-y:auto;border-right:1px solid var(--trait);padding:16px 0 24px;scrollbar-width:thin;scrollbar-color:var(--trait) transparent}
+.liste h2{font-size:14px;font-weight:600;color:var(--c);padding:14px 20px 6px}
+.liste ol{list-style:none;margin:0;padding:0 14px 0 20px}
+.liste li{border-top:2px solid var(--trait)}
+.liste li:last-child{border-bottom:2px solid var(--trait)}
+.liste button{display:flex;gap:12px;align-items:baseline;width:100%;min-height:44px;text-align:left;padding:9px 10px 9px 0;font-size:14.5px;line-height:1.35;position:relative}
+.liste button b{font:600 16px/1 var(--titre);min-width:26px;text-align:right;color:var(--sourd);font-variant-numeric:tabular-nums}
+.liste button:hover{background:var(--nuit-2);color:var(--craie)}
+.liste button[aria-current]{background:var(--c);color:#0A1430;font-weight:600}
+.liste button[aria-current] b{color:#0A1430}
+
+/* Scène */
+.scene{grid-area:scene;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
+.toile{position:relative;flex:1;min-height:0;background:radial-gradient(ellipse at 50% 42%,#152654 0,#0A1430 72%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+canvas.tient{cursor:grabbing}
+canvas.vise{cursor:pointer}
+.outils{position:absolute;top:14px;right:14px;display:flex;gap:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--trait);background:var(--nuit-2);border-radius:4px;font-size:14px;font-weight:500;color:var(--craie);white-space:nowrap}
+.btn:hover{background:var(--nuit-3)}
+.btn[aria-pressed=true]{background:var(--phase);border-color:var(--phase);color:#0A1430}
+.btn:disabled{opacity:.4;cursor:default}
+.btn svg{width:16px;height:16px;fill:currentColor;flex:none}
+.btn.carre{width:44px;padding:0;font-size:20px;line-height:1}
+.fictif{position:absolute;left:18px;top:16px;font-size:13px;color:var(--sourd);max-width:46%;margin:0;line-height:1.45;pointer-events:none}
+.bas{padding:12px 18px 16px;border-top:1px solid var(--trait);background:var(--nuit)}
+.legende{min-height:3em;margin:0 0 6px;font-size:16px;line-height:1.5;color:var(--craie);max-width:72ch}
+.temps{width:100%;height:24px;margin:0 0 8px;accent-color:var(--phase);display:block;cursor:pointer}
+.commandes{display:flex;flex-wrap:wrap;gap:6px}
+.commandes .btn{padding:0 10px;font-size:13.5px}
+
+/* Fiche */
+.fiche{grid-area:fiche;overflow-y:auto;border-left:1px solid var(--trait);background:var(--nuit-2);scrollbar-width:thin;scrollbar-color:var(--trait) transparent;position:relative}
+.fiche header{padding:22px 26px 14px;border-top:5px solid var(--phase)}
+.fiche header p{margin:0 0 6px;font-size:14px;color:var(--phase);font-weight:500}
+.fiche h2{font-size:27px;line-height:1.18;font-weight:600;letter-spacing:-.015em}
+.sauts{position:sticky;top:0;z-index:2;display:flex;background:var(--nuit-2);border-block:1px solid var(--trait);padding:0 18px}
+.sauts button{flex:1;min-height:40px;font:600 15px/1 var(--titre);color:var(--sourd);border-bottom:3px solid transparent}
+.sauts button:hover{color:var(--craie)}
+.sauts button.ici{color:var(--craie);border-color:var(--phase)}
+.rub{padding:22px 26px 6px;scroll-margin-top:42px}
+.rub+.rub{border-top:1px solid var(--trait)}
+.rub h3{font-size:18px;line-height:1.3;font-weight:600;display:flex;gap:10px;margin-bottom:10px}
+.rub h3 span{color:var(--phase);min-width:14px}
+.rub p{margin:0 0 14px}
+.rub ul,.rub ol{margin:0 0 16px;padding-left:22px}
+.rub li{margin-bottom:7px}
+.rub li::marker{color:var(--phase);font-weight:600}
+.rub b{color:var(--craie);font-weight:600}
+.rub b.libre{color:var(--libre)} .rub b.occupee{color:var(--occupee)}
+.rub code{font:.9em/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--craie)}
+.formule{font:500 15px/1.85 var(--titre);color:var(--craie);background:var(--nuit);padding:12px 16px;margin:0 0 14px;overflow-x:auto}
+.note{font-size:14.5px;color:var(--sourd)}
+.rub dl{margin:0 0 14px}
+.rub dt{color:var(--craie);font-weight:600}
+.rub dd{margin:0 0 10px}
+.code{position:relative;margin:0 0 10px;background:var(--nuit);border:1px solid var(--trait)}
+.code pre{margin:0;padding:50px 16px 16px;overflow-x:auto;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#E3EAFB;tab-size:4}
+.code pre code{font:inherit}
+.code .btn{position:absolute;right:6px;top:6px;min-height:36px;font-size:13px}
+.k{color:#8CC8FF}.s{color:#FFD58A}.c{color:#8FA2CC}.n{color:#C9F08A}
+.champs{width:100%;border-collapse:collapse;margin:0 0 22px;font-size:15px}
+.champs th{font-weight:400;text-align:left;padding:9px 12px 9px 0}
+.champs td{text-align:right;padding:9px 0;color:var(--phase);font-weight:600;white-space:nowrap}
+.champs tr{border-top:1px solid var(--trait)}
+.champs tr:last-child{border-bottom:1px solid var(--trait)}
+.suite{padding:16px 26px 30px;display:flex;gap:8px;justify-content:space-between}
+.accueil{padding:4px 26px 30px}
+.accueil p{margin:0 0 16px}
+.accueil ul{list-style:none;padding:0;margin:0 0 22px}
+.accueil li{display:flex;gap:14px;border-top:1px solid var(--trait)}
+.accueil li button{flex:1;text-align:left;padding:11px 0;min-height:44px;color:var(--craie);display:flex;gap:12px;align-items:baseline}
+.accueil li button::before{content:"";width:12px;height:12px;background:var(--c);transform:skewX(-20deg);flex:none}
+.accueil li button:hover{color:var(--c)}
+.accueil h3{font-size:18px;margin:0 0 8px;font-weight:600}
+
+@media (max-width:1180px){
+  body{display:block;height:auto;overflow:auto}
+  .tete{flex-wrap:wrap}
+  .tete h1{flex:1 1 100%}
+  .progres{flex:1 1 100%}
+  .liste{display:flex;overflow-x:auto;border:0;border-bottom:1px solid var(--trait);padding:10px 16px;gap:16px}
+  .liste section{flex:none}
+  .liste h2{padding:0 0 6px}
+  .liste ol{display:flex;padding:0}
+  .liste li,.liste li:last-child{border:0;border-left:2px solid var(--trait)}
+  .liste li:last-child{border-right:2px solid var(--trait)}
+  .liste button{width:auto;white-space:nowrap;padding:9px 14px 9px 10px}
+  .liste button b{min-width:0}
+  .toile{height:min(62vh,600px);flex:none}
+  .fiche{border-left:0;overflow:visible}
+  .fiche header,.rub,.accueil,.suite{max-width:780px;margin-inline:auto}
+}
+@media (max-width:560px){
+  .tete{padding:14px 16px} .tete h1{font-size:19px}
+  .toile{height:56vh;min-height:360px}
+  .bas{padding:12px 16px 16px}
+  .legende{min-height:4.5em}
+  .commandes .btn{flex:1 1 calc(50% - 8px)}
+  .fiche header,.rub,.accueil,.suite{padding-inline:16px} .sauts{padding:0 6px}
+  .fictif{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="tete">
+  <h1>La spirale du projet – Détection de l'occupation des places de parking</h1>
+  <div class="progres" id="progres" role="progressbar" aria-label="Progression" aria-valuemin="0" aria-valuemax="14" aria-valuenow="0">
+    <span class="progres-texte" id="progresTexte"></span>
+    <div class="rail" id="rail" aria-hidden="true"></div>
+  </div>
+</header>
+
+<nav class="liste" id="liste" aria-label="Étapes du projet"></nav>
+
+<main class="scene">
+  <div class="toile" id="toile">
+    <canvas id="canvas" role="img" aria-label="Scène 3D"></canvas>
+    <p class="fictif" id="fictif">Scène illustrative, données fictives</p>
+    <div class="outils">
+      <button class="btn carre" id="zoomPlus" aria-label="Zoomer">+</button>
+      <button class="btn carre" id="zoomMoins" aria-label="Dézoomer">−</button>
+      <button class="btn" id="recentrer" title="Ou double-clic sur la scène">Recentrer</button>
+    </div>
+  </div>
+  <div class="bas">
+    <p class="legende" id="legende"></p>
+    <input class="temps" id="temps" type="range" min="0" max="1000" value="0" aria-label="Avancement de l'animation">
+    <div class="commandes">
+      <button class="btn" id="precedent" title="Flèche gauche">Étape précédente</button>
+      <button class="btn" id="suivant" title="Flèche droite">Étape suivante</button>
+      <button class="btn" id="auto" aria-pressed="false" title="Touche A">Lecture automatique</button>
+      <button class="btn" id="pause" title="Barre d'espace"></button>
+      <button class="btn pousse" id="globale" aria-pressed="false" title="Touche S">Vue globale</button>
+    </div>
+  </div>
+</main>
+
+<aside class="fiche" id="fiche" aria-label="Fiche détaillée" tabindex="-1"></aside>
+
+<script>
+"use strict";
+/* =====================================================================
+   1. CONTENU PÉDAGOGIQUE
+   ===================================================================== */
+const PHASES = [
+  { nom: "Les données",                     couleur: "#5CC2FF" },
+  { nom: "Prétraitement",                   couleur: "#43E0C4" },
+  { nom: "Extraction des caractéristiques", couleur: "#BDE65C" },
+  { nom: "Apprentissage",                   couleur: "#FFCB57" },
+  { nom: "Reconnaissance",                  couleur: "#FF9A62" },
+  { nom: "Évaluation",                      couleur: "#FF7FB0" },
+  { nom: "Analyse",                         couleur: "#B9A2FF" }
+];
+
+/* Les 9 rubriques de chaque fiche, dans l'ordre d'affichage. */
+const RUBRIQUES = [
+  ["objectif",     "Objectif dans le projet"],
+  ["role",         "Rôle général"],
+  ["analogie",     "Une analogie simple"],
+  ["principe",     "Principe expliqué très simplement"],
+  ["theorie",      "Fondements théoriques"],
+  ["algo",         "Algorithme détaillé étape par étape"],
+  ["code",         "Exemple de code Python réel adapté au projet"],
+  ["alternatives", "Alternatives possibles et justification du choix"],
+  ["resultat",     "Résultat obtenu"]
+];
+
+const ETAPES = [
+/* ---------------------------------------------------------------- 1 */
+{
+  phase: 0, titre: "Le dataset PKLot", court: "Dataset PKLot",
+  objectif: `<p>Réunir les exemples qui serviront à apprendre au programme ce qu'est une place <b class="libre">libre</b> et ce qu'est une place <b class="occupee">occupée</b>. Le projet s'appuie sur le <b>PKLot Dataset</b>, disponible sur Kaggle.</p>`,
+  role: `<p>Un <b>dataset</b> (jeu de données) est une collection d'exemples. Ici, chaque exemple est une image accompagnée de sa bonne réponse, appelée <b>étiquette</b>. Sans exemples étiquetés, un modèle de Machine Learning ne peut rien apprendre.</p>`,
+  analogie: `<p>Imagine des cartes de révision. Au recto, la photo d'une place de parking. Au verso, la réponse : « libre » ou « occupée ». En parcourant beaucoup de cartes, un élève finit par reconnaître les deux cas sans retourner la carte.</p>`,
+  principe: `<p>On range les images dans deux boîtes, une par classe. Le programme lit chaque boîte et note deux choses : l'image, et le numéro de la boîte d'où elle vient (0 pour libre, 1 pour occupée).</p>`,
+  theorie: `<p>C'est de l'<b>apprentissage supervisé</b> : on dispose de paires (x, y) où x est l'image et y son étiquette.</p>
+  <div class="formule">D = { (x<sub>1</sub>, y<sub>1</sub>), …, (x<sub>n</sub>, y<sub>n</sub>) }<br>y<sub>i</sub> ∈ {0 : libre, 1 : occupée}</div>
+  <p>Comme il n'y a que deux réponses possibles, on parle de <b>classification binaire</b>. Une partie des paires sert à apprendre, l'autre, jamais montrée pendant l'apprentissage, sert à évaluer.</p>`,
+  algo: ["Télécharger le PKLot Dataset depuis Kaggle.", "Ranger les vignettes dans deux dossiers : <code>libre</code> et <code>occupee</code>.", "Lire chaque image avec OpenCV.", "Associer à chaque image son étiquette : 0 ou 1.", "Vérifier que les deux classes sont bien présentes avant de continuer."],
+  code: String.raw`from pathlib import Path
+import cv2
+import numpy as np
+
+DOSSIER = Path("donnees")            # à adapter à ton installation
+CLASSES = {"libre": 0, "occupee": 1}
+
+def charger_vignettes(dossier):
+    """Lit les vignettes (déjà découpées, voir étape 2) et leurs étiquettes."""
+    images, etiquettes = [], []
+    for nom, code in CLASSES.items():
+        for chemin in sorted((dossier / nom).glob("*.jpg")):
+            image = cv2.imread(str(chemin))
+            if image is None:        # fichier illisible : on l'ignore
+                continue
+            images.append(image)
+            etiquettes.append(code)
+    return images, np.array(etiquettes)
+
+images, y = charger_vignettes(DOSSIER)
+print("Libres :", np.sum(y == 0), "| Occupées :", np.sum(y == 1))`,
+  alternatives: [["Filmer son propre parking", "Images parfaitement adaptées au lieu, mais il faut tout étiqueter à la main."], ["Créer des images de synthèse", "Étiquettes gratuites, mais le rendu reste éloigné des vraies photos."]],
+  choix: `<p><b>Pourquoi PKLot ?</b> C'est la base suggérée pour ce sujet, et elle est consacrée précisément aux places de parking : l'effort peut se concentrer sur le reste du pipeline.</p>`,
+  resultat: { texte: "Un ensemble de vignettes associées à leur étiquette.", champs: [["Photos utilisées","656, sur 746 disponibles"], ["Places étiquetées","35 957"], ["Résolution des images","1280 × 720"], ["Licence","CC BY 4.0"]] }
+},
+/* ---------------------------------------------------------------- 2 */
+{
+  phase: 0, titre: "Découpage des places de parking", court: "Découpage des places",
+  objectif: `<p>Passer d'une grande photo du parking à une <b>petite image par place</b>, appelée vignette. C'est cette vignette, et non le parking entier, qui sera classée.</p>`,
+  role: `<p>Le découpage isole l'information utile. Il transforme une question compliquée (« que se passe-t-il sur tout ce parking ? ») en une série de questions simples (« cette place est-elle libre ? »).</p>`,
+  analogie: `<p>Pense à un pochoir en carton percé de fenêtres. Tu le poses toujours au même endroit sur la photo : chaque fenêtre montre exactement une place, et cache tout le reste.</p>`,
+  principe: `<p>La caméra ne bouge pas. Les places sont donc toujours au même endroit dans l'image. On note une seule fois les coordonnées des quatre coins de chaque place, puis on réutilise ces <b>masques fixes</b> sur toutes les images.</p>`,
+  theorie: `<p>Vue par une caméra, une place rectangulaire ressemble souvent à un quadrilatère penché. Une <b>homographie</b> H, une matrice 3 × 3, redresse ce quadrilatère en rectangle :</p>
+  <div class="formule">(x′, y′, w′)<sup>T</sup> = H · (x, y, 1)<sup>T</sup><br>point redressé = (x′ / w′ , y′ / w′)</div>
+  <p>Quatre paires de points suffisent pour calculer H : les quatre coins de la place et les quatre coins de la vignette.</p>`,
+  algo: ["Choisir une image de référence de la caméra.", "Relever les quatre coins de chaque place, toujours dans le même ordre.", "Enregistrer ces coordonnées : ce sont les masques fixes.", "Pour chaque nouvelle image, calculer l'homographie de chaque place.", "Redresser et découper : on obtient une vignette par place."],
+  code: String.raw`import cv2
+import numpy as np
+
+# Quatre coins par place, relevés une seule fois sur l'image de la caméra.
+# Ordre : haut-gauche, haut-droit, bas-droit, bas-gauche.
+# Coordonnées d'exemple, à remplacer par celles de ton parking.
+MASQUES = {
+    "A1": [(40, 60), (110, 60), (120, 200), (45, 200)],
+    "A2": [(115, 60), (185, 60), (200, 200), (125, 200)],
+}
+
+def decouper_place(image, coins, taille=(64, 64)):
+    """Redresse le quadrilatère d'une place en une vignette."""
+    largeur, hauteur = taille
+    source = np.array(coins, dtype=np.float32)
+    cible = np.array([(0, 0), (largeur - 1, 0),
+                      (largeur - 1, hauteur - 1), (0, hauteur - 1)],
+                     dtype=np.float32)
+    H = cv2.getPerspectiveTransform(source, cible)
+    return cv2.warpPerspective(image, H, taille)
+
+def decouper_parking(image, masques=MASQUES):
+    return {nom: decouper_place(image, coins)
+            for nom, coins in masques.items()}`,
+  alternatives: [["Rectangles droits", "Un simple découpage de tableau NumPy. Plus court, mais il attrape un morceau des places voisines dès que la vue est inclinée."], ["Retrouver les lignes au sol automatiquement", "Évite le relevé manuel, mais échoue quand les lignes sont effacées ou cachées par les voitures."]],
+  choix: `<p><b>Pourquoi des masques fixes ?</b> La caméra est immobile : un seul relevé suffit, le calcul est simple et le résultat est toujours le même.</p>`,
+  resultat: { texte: "Une vignette individuelle par place de parking.", champs: [["Places PUCPR","100"], ["Places UFPR04","28"], ["Places UFPR05","40"], ["Taille des vignettes","64 × 64"]] }
+},
+/* ---------------------------------------------------------------- 3 */
+{
+  phase: 1, titre: "Qu'est-ce qu'une image numérique", court: "L'image numérique",
+  objectif: `<p>Comprendre ce que l'ordinateur « voit » réellement quand on lui donne une vignette. Toutes les étapes suivantes sont des calculs sur ces nombres.</p>`,
+  role: `<p>Une image numérique est un <b>tableau de nombres</b>. Chaque case s'appelle un <b>pixel</b>. C'est la matière première de toute la vision par ordinateur.</p>`,
+  analogie: `<p>Regarde une mosaïque de très près : tu ne vois que des petits carreaux. Recule, et l'image apparaît. L'ordinateur, lui, reste toujours collé aux carreaux : il ne lit que leur couleur, un par un.</p>`,
+  principe: `<p>En niveaux de gris, chaque pixel contient un nombre : 0 pour le noir, 255 pour le blanc, et entre les deux toutes les nuances de gris. En couleur, chaque pixel en contient trois : bleu, vert et rouge.</p>
+  <p>Dans la scène, plus un pixel est clair, plus sa colonne est haute.</p>`,
+  theorie: `<p>Une image en niveaux de gris est une fonction discrète I(y, x) codée sur 8 bits, donc avec 2<sup>8</sup> = 256 valeurs possibles.</p>
+  <div class="formule">I : (ligne y, colonne x) → {0, 1, …, 255}</div>
+  <p>Pour passer de la couleur au gris, OpenCV fait une moyenne pondérée, car l'œil est plus sensible au vert :</p>
+  <div class="formule">Gris = 0,299 · R + 0,587 · V + 0,114 · B</div>`,
+  algo: ["Ouvrir la vignette : OpenCV renvoie un tableau NumPy.", "Lire sa forme : hauteur, largeur, nombre de canaux.", "Lire un pixel : d'abord la ligne, puis la colonne.", "Convertir la couleur en niveaux de gris.", "Observer les valeurs : le bitume et la voiture ne donnent pas les mêmes nombres."],
+  code: String.raw`import cv2
+
+vignette = images[0]                 # chargée à l'étape 1
+
+hauteur, largeur, canaux = vignette.shape
+print("Dimensions :", hauteur, "x", largeur, "| canaux :", canaux)
+
+# Attention : ligne (y) d'abord, colonne (x) ensuite.
+# OpenCV range les couleurs dans l'ordre bleu, vert, rouge.
+bleu, vert, rouge = vignette[hauteur // 2, largeur // 2]
+print("Pixel central (B, V, R) :", bleu, vert, rouge)
+
+gris = cv2.cvtColor(vignette, cv2.COLOR_BGR2GRAY)
+print("Coin supérieur gauche en niveaux de gris :")
+print(gris[:5, :5])`,
+  alternatives: [["Garder les trois canaux de couleur", "Plus d'information, mais la couleur d'une voiture ne dit pas si la place est occupée."], ["Espace HSV", "Sépare la teinte de la luminosité. Utile pour chercher une couleur précise, ce qui n'est pas le but ici."]],
+  choix: `<p><b>Pourquoi les niveaux de gris ?</b> LBP et HOG décrivent des textures et des contours, qui se lisent très bien sans la couleur.</p>`,
+  resultat: { texte: "Chaque vignette est vue comme un tableau de nombres entre 0 et 255.", champs: [["Résolution des vignettes","64 × 64"]] }
+},
+/* ---------------------------------------------------------------- 4 */
+{
+  phase: 1, titre: "Prétraitement des images", court: "Prétraitement",
+  objectif: `<p>Donner à toutes les vignettes le <b>même format</b> : même taille, niveaux de gris, contraste comparable. Les descripteurs calculés ensuite auront alors tous la même longueur.</p>`,
+  role: `<p>Le prétraitement retire les différences qui n'ont rien à voir avec la question posée, comme la distance à la caméra ou la luminosité générale.</p>`,
+  analogie: `<p>Avant de comparer des copies d'élèves, on leur donne la même feuille et le même stylo. On juge alors le contenu, pas le support.</p>`,
+  principe: `<p>Trois gestes : passer en gris, redimensionner à une taille commune, puis étirer les valeurs pour que le pixel le plus sombre devienne noir et le plus clair devienne blanc.</p>`,
+  theorie: `<p>La normalisation <b>min-max</b> étire les valeurs de façon linéaire :</p>
+  <div class="formule">I′(y, x) = 255 · ( I(y, x) − min ) / ( max − min )</div>
+  <p>Le redimensionnement demande une <b>interpolation</b>. Pour réduire une image, <code>INTER_AREA</code> fait la moyenne des pixels remplacés, ce qui évite les motifs parasites.</p>`,
+  algo: ["Recevoir une vignette découpée.", "La convertir en niveaux de gris.", "La redimensionner à la taille commune.", "Étirer ses valeurs entre 0 et 255.", "Transmettre la même image prétraitée à LBP et à HOG."],
+  code: String.raw`import cv2
+
+TAILLE = (64, 64)                    # valeur d'exemple, à ajuster
+
+def pretraiter(vignette):
+    """Vignette couleur -> niveaux de gris, taille fixe, contraste étiré."""
+    gris = cv2.cvtColor(vignette, cv2.COLOR_BGR2GRAY)
+    gris = cv2.resize(gris, TAILLE, interpolation=cv2.INTER_AREA)
+    return cv2.normalize(gris, None, alpha=0, beta=255,
+                         norm_type=cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+
+vignettes = [pretraiter(image) for image in images]`,
+  alternatives: [["Égalisation d'histogramme (<code>cv2.equalizeHist</code>)", "Contraste plus fort, mais elle amplifie aussi le grain du bitume."], ["CLAHE", "Égalisation locale, intéressante quand une ombre coupe la place en deux. Elle ajoute deux réglages."], ["Flou gaussien", "Réduit le bruit, mais efface une partie de la texture lue par LBP."]],
+  choix: `<p><b>Pourquoi cette version ?</b> L'étape spécifiée par le projet est le masque de coordonnées fixes. Cette mise au format standard est l'option la plus simple pour rendre les vignettes comparables.</p>`,
+  resultat: { texte: "Des vignettes de même taille et de contraste comparable.", champs: [["Taille retenue","64 × 64"], "Gain apporté par le prétraitement"] }
+},
+/* ---------------------------------------------------------------- 5 */
+{
+  phase: 2, titre: "Les descripteurs LBP", court: "Descripteurs LBP",
+  objectif: `<p>Résumer la <b>texture</b> de chaque vignette. Le bitume d'une place libre a un grain assez régulier. Une voiture mélange des surfaces lisses, des vitres et des bords.</p>`,
+  role: `<p>LBP signifie <i>Local Binary Patterns</i>, ou motifs binaires locaux. C'est une façon de décrire une texture en regardant, autour de chaque pixel, qui est plus clair et qui est plus sombre.</p>`,
+  analogie: `<p>Tu te tiens au milieu de huit amis. À chacun, tu demandes : « es-tu au moins aussi grand que moi ? ». Oui vaut 1, non vaut 0. La suite de huit réponses décrit ton entourage, sans connaître la taille exacte de personne.</p>`,
+  principe: `<p>Pour chaque pixel, on compare ses huit voisins à lui. Huit réponses 0 ou 1 forment un code. On compte ensuite combien de fois chaque code apparaît dans la vignette : ce comptage est l'<b>histogramme LBP</b>.</p>
+  <p>Si toute l'image s'éclaircit de la même façon, les comparaisons ne changent pas, et les codes non plus.</p>`,
+  theorie: `<p>Pour un pixel central c et ses huit voisins v<sub>0</sub> à v<sub>7</sub> :</p>
+  <div class="formule">LBP(c) = Σ<sub>i=0…7</sub> s( v<sub>i</sub> − c ) · 2<sup>i</sup><br>s(z) = 1 si z ≥ 0, sinon 0</div>
+  <p>Huit bits donnent 256 codes possibles, de 0 à 255. Exemple de la scène : les voisins 1, 2, 3 et 4 valent 1, donc le code est 2 + 4 + 8 + 16 = <b>30</b>.</p>`,
+  algo: ["Prendre un pixel et ses huit voisins.", "Comparer chaque voisin au centre : 1 s'il est supérieur ou égal, 0 sinon.", "Multiplier chaque réponse par son poids : 1, 2, 4, 8, 16, 32, 64, 128.", "Additionner : on obtient le code du pixel.", "Recommencer pour tous les pixels, sauf ceux du bord.", "Compter les codes dans un histogramme, puis le diviser par le nombre de pixels."],
+  code: String.raw`import numpy as np
+
+# Huit voisins (dy, dx), dans le sens horaire depuis le coin haut-gauche.
+VOISINS = [(-1, -1), (-1, 0), (-1, 1), (0, 1),
+           (1, 1), (1, 0), (1, -1), (0, -1)]
+
+def codes_lbp(gris):
+    """Code LBP de chaque pixel (le bord est ignoré)."""
+    h, l = gris.shape
+    centre = gris[1:-1, 1:-1]
+    codes = np.zeros(centre.shape, dtype=np.uint8)
+    for i, (dy, dx) in enumerate(VOISINS):
+        voisin = gris[1 + dy:h - 1 + dy, 1 + dx:l - 1 + dx]
+        codes += (voisin >= centre).astype(np.uint8) * np.uint8(1 << i)
+    return codes
+
+def extraire_lbp(gris):
+    """Histogramme normalisé des 256 codes possibles."""
+    histogramme = np.bincount(codes_lbp(gris).ravel(), minlength=256)
+    return histogramme.astype(np.float32) / histogramme.sum()
+
+# Vérification sur l'exemple de la scène
+exemple = np.array([[52, 60, 71],
+                    [48, 58, 90],
+                    [40, 55, 83]], dtype=np.uint8)
+print(codes_lbp(exemple))            # [[30]]`,
+  alternatives: [["LBP uniforme", "Regroupe les codes rares pour un histogramme bien plus court. Bonne piste d'allègement."], ["Matrices de cooccurrence (GLCM)", "Décrivent aussi la texture, avec un calcul plus lourd et plus de réglages."], ["Filtres de Gabor", "Sensibles à l'échelle et à l'orientation, mais il faut choisir toute une série de filtres."]],
+  choix: `<p><b>Pourquoi LBP ?</b> Uniquement des comparaisons et des additions : c'est rapide, facile à expliquer et peu sensible à un changement uniforme de luminosité.</p>`,
+  resultat: { texte: "Un histogramme de texture par vignette.", champs: [["Variante de LBP utilisée","8 voisins, 256 codes"], "Performance avec LBP seul"] }
+},
+/* ---------------------------------------------------------------- 6 */
+{
+  phase: 2, titre: "Les descripteurs HOG", court: "Descripteurs HOG",
+  objectif: `<p>Résumer la <b>forme</b> présente dans la vignette. Une voiture crée beaucoup de contours nets : carrosserie, pare-brise, toit. Une place vide en contient peu.</p>`,
+  role: `<p>HOG signifie <i>Histogram of Oriented Gradients</i>, ou histogramme des gradients orientés. Il indique, zone par zone, dans quelles directions la lumière change et avec quelle force.</p>`,
+  analogie: `<p>Imagine que l'image soit un paysage où les zones claires sont des collines. En chaque point, une flèche montre la montée la plus raide. HOG compte, dans chaque quartier, combien de flèches pointent dans chaque direction.</p>`,
+  principe: `<p>On découpe la vignette en petites cellules. Dans chacune, on calcule les flèches de changement de luminosité, puis on les range par direction. Mises bout à bout, toutes les cellules décrivent la silhouette de l'objet.</p>`,
+  theorie: `<p>Le <b>gradient</b> mesure le changement de luminosité en largeur (G<sub>x</sub>) et en hauteur (G<sub>y</sub>) :</p>
+  <div class="formule">Force : ‖G‖ = √( G<sub>x</sub>² + G<sub>y</sub>² )<br>Direction : θ = arctan( G<sub>y</sub> / G<sub>x</sub> ), ramenée entre 0° et 180°</div>
+  <p>Chaque pixel vote pour sa direction, avec un poids égal à sa force. Les cellules voisines sont ensuite regroupées en blocs et <b>normalisées</b>, pour limiter l'effet d'un éclairage inégal.</p>`,
+  algo: ["Calculer G<sub>x</sub> et G<sub>y</sub> en chaque pixel.", "En déduire la force et la direction de chaque flèche.", "Découper la vignette en cellules.", "Dans chaque cellule, remplir un histogramme des directions.", "Regrouper les cellules en blocs et normaliser chaque bloc.", "Mettre tous les blocs bout à bout : c'est le vecteur HOG."],
+  code: String.raw`import cv2
+
+# Réglages d'exemple, cohérents avec TAILLE = (64, 64) à l'étape 4.
+descripteur_hog = cv2.HOGDescriptor(
+    (64, 64),    # taille de la vignette
+    (16, 16),    # taille d'un bloc
+    (8, 8),      # décalage entre deux blocs
+    (8, 8),      # taille d'une cellule
+    9,           # nombre de directions entre 0 et 180 degrés
+)
+
+def extraire_hog(gris):
+    """Vecteur HOG d'une vignette prétraitée."""
+    return descripteur_hog.compute(gris).ravel()
+
+vecteur = extraire_hog(vignettes[0])
+print("Longueur du vecteur HOG :", vecteur.size)`,
+  alternatives: [["Contours de Canny", "Montre où sont les bords, mais ne fournit pas directement un vecteur de taille fixe."], ["SIFT ou ORB", "Décrivent des points remarquables. Leur nombre change d'une image à l'autre, et une place vide en a très peu."], ["Pixels bruts", "Aucun calcul, mais un petit décalage de la voiture change tout le vecteur."]],
+  choix: `<p><b>Pourquoi HOG ?</b> Il décrit bien les silhouettes, tolère de petits décalages et complète LBP : l'un lit la forme, l'autre la texture.</p>`,
+  resultat: { texte: "Un vecteur de forme par vignette, ajouté au vecteur LBP.", champs: [["Longueur du vecteur HOG","1 764"], ["Cellules / blocs / directions","8 × 8 / 16 × 16 / 9"], "Performance avec HOG seul", "Étude d'ablation (LBP, HOG, LBP + HOG)"] }
+},
+/* ---------------------------------------------------------------- 7 */
+{
+  phase: 3, titre: "Le classifieur SVM", court: "Classifieur SVM",
+  objectif: `<p>Construire l'outil qui décide. À partir des caractéristiques LBP et HOG, il répond <b class="libre">libre</b> ou <b class="occupee">occupée</b>. Le projet utilise un <b>SVM linéaire</b> de Scikit-Learn.</p>`,
+  role: `<p>SVM signifie <i>Support Vector Machine</i>, ou machine à vecteurs de support. C'est un <b>classifieur</b> : il trace la frontière qui sépare au mieux deux groupes d'exemples.</p>`,
+  analogie: `<p>Deux groupes d'enfants jouent dans une cour. Tu dois tracer une ligne droite entre eux. Tu ne la colles pas contre un groupe : tu la places au milieu, en laissant le couloir le plus large possible de chaque côté.</p>`,
+  principe: `<p>Chaque vignette devient un point dans l'espace. Les places libres forment un nuage, les places occupées un autre. Le SVM cherche le plan qui passe entre les deux en gardant la plus grande distance avec les points les plus proches.</p>
+  <p>La scène montre trois axes. Le vrai espace en a autant qu'il y a de nombres dans le vecteur LBP + HOG.</p>`,
+  theorie: `<p>Le plan est défini par un vecteur w et un décalage b. Le signe du score donne la classe :</p>
+  <div class="formule">f(x) = w · x + b<br>f(x) &gt; 0 → occupée &nbsp;&nbsp; f(x) &lt; 0 → libre</div>
+  <p>La largeur du couloir, appelée <b>marge</b>, vaut 2 / ‖w‖. Le SVM la rend la plus grande possible. Les points posés sur le bord du couloir s'appellent les <b>vecteurs de support</b> : eux seuls fixent la position du plan.</p>`,
+  algo: ["Mettre bout à bout le vecteur LBP et le vecteur HOG de chaque vignette.", "Empiler ces vecteurs dans un tableau X, une ligne par vignette.", "Mettre une partie des exemples de côté pour l'évaluation.", "Ramener chaque caractéristique à une échelle comparable.", "Entraîner le SVM linéaire sur la partie apprentissage."],
+  code: String.raw`import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import LinearSVC
+
+def extraire_caracteristiques(gris):
+    """Texture (LBP) et forme (HOG) dans un seul vecteur."""
+    return np.concatenate([extraire_lbp(gris), extraire_hog(gris)])
+
+X = np.array([extraire_caracteristiques(v) for v in vignettes])
+
+# Version simple. Le dépôt sépare par journée (voir l'étape 11).
+X_train, X_test, y_train, y_test, _, images_test = train_test_split(
+    X, y, images, test_size=0.2, stratify=y, random_state=0)
+
+# C et max_iter : réglages du projet.
+modele = make_pipeline(StandardScaler(), LinearSVC(C=1.0, max_iter=10000))
+modele.fit(X_train, y_train)`,
+  alternatives: [["SVM à noyau RBF", "Frontière courbe, plus souple, mais plus lente à entraîner et à utiliser."], ["K plus proches voisins", "Aucun entraînement, mais chaque décision demande de comparer la vignette à tous les exemples."], ["Forêt aléatoire", "Robuste, mais plus volumineuse et moins directe à interpréter."], ["Régression logistique", "Très proche, et fournit une probabilité. Elle ne cherche pas la marge la plus large."]],
+  choix: `<p><b>Pourquoi un SVM linéaire ?</b> Le modèle est léger, à l'aise avec de longs vecteurs, et sa décision se résume à une somme pondérée : c'est ce qui permet une classification instantanée.</p>`,
+  resultat: { texte: "Un modèle entraîné, prêt à classer une vignette.", champs: [["Paramètres du SVM","C = 1"], ["Places d'apprentissage","22 865"], "Durée d'entraînement", "Versions des bibliothèques"] }
+},
+/* ---------------------------------------------------------------- 8 */
+{
+  phase: 3, titre: "Comment le SVM apprend à séparer les deux classes", court: "Apprentissage du SVM",
+  objectif: `<p>Ouvrir la boîte : que se passe-t-il pendant l'appel à <code>fit</code> ? Le plan part d'une position quelconque et se corrige jusqu'à séparer les places libres des places occupées.</p>`,
+  role: `<p><b>Apprendre</b>, pour un modèle, c'est régler ses nombres internes pour réduire ses erreurs. Ici, les nombres à régler sont ceux de w et de b.</p>`,
+  analogie: `<p>Tu poses une planche entre deux tas de billes de couleurs différentes. Dès qu'une bille se trouve du mauvais côté, ou trop près, elle pousse la planche. Quand plus rien ne pousse, la planche est à sa place.</p>`,
+  principe: `<p>À chaque tour, on cherche les exemples mal classés ou trop proches du plan. Chacun tire le plan dans la direction qui l'arrange. En même temps, une règle cherche à garder le couloir large. Après assez de tours, le plan ne bouge presque plus.</p>`,
+  theorie: `<p>Avec des étiquettes s<sub>i</sub> = −1 (libre) ou +1 (occupée), le SVM minimise :</p>
+  <div class="formule">½ ‖w‖² + C · Σ<sub>i</sub> max( 0, 1 − s<sub>i</sub> · f(x<sub>i</sub>) )</div>
+  <p>Le premier terme élargit la marge. Le second, la <b>perte hinge</b>, punit les erreurs. C règle l'équilibre : un grand C tolère moins d'erreurs, un petit C préfère un couloir large. Le problème est <b>convexe</b> : il n'a pas de faux minimum où rester bloqué.</p>
+  <p class="note">Par défaut, <code>LinearSVC</code> utilise le carré de cette perte et un algorithme plus rapide. L'idée reste la même.</p>`,
+  algo: ["Démarrer avec un plan quelconque.", "Calculer le score de chaque exemple d'apprentissage.", "Repérer les exemples mal classés ou situés dans le couloir.", "Déplacer légèrement w et b pour corriger ces exemples.", "Garder w petit, pour que la marge reste large.", "Recommencer jusqu'à ce que le plan se stabilise."],
+  code: String.raw`import numpy as np
+from sklearn.preprocessing import StandardScaler
+
+def apprendre_svm(X, y, C=1.0, pas=1e-4, tours=300):
+    """SVM linéaire par descente de sous-gradient (version pédagogique)."""
+    s = np.where(y == 1, 1.0, -1.0)      # +1 occupée, -1 libre
+    w, b = np.zeros(X.shape[1]), 0.0
+    for _ in range(tours):
+        marges = s * (X @ w + b)
+        genants = marges < 1             # mal classés ou trop proches
+        w -= pas * (w - C * (s[genants] @ X[genants]))
+        b += pas * C * s[genants].sum()
+    return w, b
+
+echelle = StandardScaler().fit(X_train)
+w, b = apprendre_svm(echelle.transform(X_train), y_train)
+
+# Le projet utilise LinearSVC ; on compare les décisions des deux versions.
+maison = (echelle.transform(X_test) @ w + b > 0).astype(int)
+accord = np.mean(maison == modele.predict(X_test))
+print("Décisions identiques :", accord)`,
+  alternatives: [["<code>SVC(kernel=\"linear\")</code>", "Même type de frontière, mais plus lent quand les exemples sont nombreux."], ["<code>SGDClassifier</code>", "Apprend par petits paquets, pratique si les données ne tiennent pas en mémoire. Demande plus de réglages."], ["Perceptron", "S'arrête dès que les classes sont séparées, sans chercher la marge la plus large."]],
+  choix: `<p><b>Pourquoi <code>LinearSVC</code> ?</b> Il est conçu pour les SVM linéaires, simple à utiliser et adapté au modèle léger demandé par le projet.</p>`,
+  resultat: { texte: "Un plan de séparation appris à partir des exemples.", champs: [["Valeur de C","1"], "Nombre d'itérations", "Nombre de vecteurs de support"] }
+},
+/* ---------------------------------------------------------------- 9 */
+{
+  phase: 4, titre: "Classification d'une nouvelle place", court: "Nouvelle place",
+  objectif: `<p>Utiliser le modèle entraîné sur une place <b>jamais vue</b>. La nouvelle vignette suit exactement le même chemin que les exemples d'apprentissage.</p>`,
+  role: `<p>Cette étape s'appelle l'<b>inférence</b> ou la reconnaissance. Le modèle n'apprend plus : il applique ce qu'il a appris.</p>`,
+  analogie: `<p>L'élève a fini de réviser, c'est l'examen. On lui montre une photo inconnue. Il ne change plus ses connaissances, il répond avec ce qu'il sait déjà.</p>`,
+  principe: `<p>La vignette entre dans une petite chaîne de montage. Premier poste : LBP mesure la texture. Deuxième poste : HOG mesure la forme. Troisième poste : le SVM regarde de quel côté du plan tombe le point obtenu.</p>`,
+  theorie: `<p>La nouvelle vignette est transformée en vecteur, puis notée :</p>
+  <div class="formule">x = [ LBP(vignette) , HOG(vignette) ]<br>f(x) = w · x + b</div>
+  <p>Le calcul se limite à une multiplication et une addition par caractéristique. Condition essentielle : le prétraitement et l'ordre des caractéristiques doivent être <b>identiques</b> à ceux de l'apprentissage.</p>`,
+  algo: ["Lire une nouvelle image de la caméra.", "Découper les places avec les masques fixes.", "Prétraiter chaque vignette comme à l'étape 4.", "Calculer LBP, puis HOG, et les mettre bout à bout.", "Donner le vecteur au SVM.", "Récupérer la classe : 0 ou 1."],
+  code: String.raw`def classer_place(vignette_couleur):
+    """Renvoie 0 (libre) ou 1 (occupée) pour une vignette découpée."""
+    gris = pretraiter(vignette_couleur)
+    x = extraire_caracteristiques(gris).reshape(1, -1)
+    return int(modele.predict(x)[0])
+
+def classer_parking(image, masques=MASQUES):
+    """Classe toutes les places d'une image de la caméra."""
+    return {nom: classer_place(vignette)
+            for nom, vignette in decouper_parking(image, masques).items()}
+
+# Une vignette de test, jamais vue pendant l'apprentissage
+print(classer_place(images_test[0]))`,
+  alternatives: [["Classer toutes les vignettes en un seul appel", "On empile les vecteurs avant <code>predict</code>. Même résultat, plus efficace pour un grand parking."], ["Comparer à une photo du parking vide", "Très simple, mais la moindre variation de lumière perturbe la comparaison."], ["Lisser dans le temps sur une vidéo", "On vote sur plusieurs images successives. Réduit les hésitations, avec un léger retard."]],
+  choix: `<p><b>Pourquoi place par place ?</b> C'est la version la plus lisible, et chaque décision peut être vérifiée séparément.</p>`,
+  resultat: { texte: "Une classe prédite pour chaque nouvelle vignette.", champs: ["Temps d'inférence", "FPS", "Environnement logiciel"] }
+},
+/* ---------------------------------------------------------------- 10 */
+{
+  phase: 4, titre: "Décision finale : Libre ou Occupée", court: "Libre ou Occupée",
+  objectif: `<p>Transformer le score du SVM en une réponse claire pour l'utilisateur : <b class="libre">Libre</b> ou <b class="occupee">Occupée</b>, affichée sur l'image du parking.</p>`,
+  role: `<p>La décision est le moment où un nombre devient une information utile : une place à proposer, un panneau à mettre à jour.</p>`,
+  analogie: `<p>Un filet de tennis sépare le terrain en deux. Peu importe la beauté du coup : on regarde seulement de quel côté la balle tombe. Plus elle tombe loin du filet, moins il y a de doute.</p>`,
+  principe: `<p>Score négatif : la place est libre. Score positif : elle est occupée. Plus le score est loin de zéro, plus la vignette est loin de la frontière, et plus la décision est nette.</p>`,
+  theorie: `<p>La règle de décision est le signe du score :</p>
+  <div class="formule">classe = occupée si f(x) &gt; 0, sinon libre<br>distance au plan = | f(x) | / ‖w‖</div>
+  <p class="note">Un SVM linéaire donne un <b>score</b>, pas une probabilité. Pour afficher une vraie probabilité, il faut l'étalonner, par exemple avec <code>CalibratedClassifierCV</code> de Scikit-Learn. La scène met en évidence la classe la plus probable, sans valeur chiffrée.</p>`,
+  algo: ["Récupérer le score avec <code>decision_function</code>.", "Regarder son signe.", "Choisir le texte : Libre ou Occupée.", "Dessiner le contour de la place : vert si libre, rouge si occupée.", "Afficher aussi le mot, pour ne pas dépendre de la couleur seule."],
+  code: String.raw`import cv2
+import numpy as np
+
+COULEURS = {"Libre": (80, 200, 60), "Occupee": (70, 70, 230)}  # B, V, R
+
+def decider(vignette_couleur):
+    """Renvoie le verdict et le score du SVM."""
+    x = extraire_caracteristiques(pretraiter(vignette_couleur))
+    score = float(modele.decision_function(x.reshape(1, -1))[0])
+    return ("Occupee" if score > 0 else "Libre"), score
+
+def annoter_parking(image, masques=MASQUES):
+    """Dessine la décision de chaque place sur une copie de l'image."""
+    sortie = image.copy()
+    for nom, coins in masques.items():
+        verdict, _ = decider(decouper_place(image, coins))
+        contour = np.array(coins, dtype=np.int32)
+        cv2.polylines(sortie, [contour], True, COULEURS[verdict], 2)
+        # cv2.putText n'affiche pas les accents : on écrit "Occupee"
+        cv2.putText(sortie, verdict, coins[0], cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5, COULEURS[verdict], 1, cv2.LINE_AA)
+    return sortie`,
+  alternatives: [["Décaler le seuil", "Exiger un score plus net avant d'annoncer « libre » évite d'envoyer un conducteur vers une place prise."], ["Ajouter une réponse « incertain »", "Utile quand le score est proche de zéro. Une personne peut alors vérifier."], ["Afficher une probabilité étalonnée", "Plus parlant, mais demande des données supplémentaires pour l'étalonnage."]],
+  choix: `<p><b>Pourquoi le signe du score ?</b> C'est la règle naturelle du SVM linéaire. Elle est immédiate et correspond aux deux seules classes du projet.</p>`,
+  resultat: { texte: "Une réponse par place : Libre ou Occupée.", champs: [["Seuil de décision","0"], "Probabilité de chaque classe"] }
+},
+/* ---------------------------------------------------------------- 11 */
+{
+  phase: 5, titre: "Matrice de confusion", court: "Matrice de confusion",
+  objectif: `<p>Savoir <b>quelles erreurs</b> fait le système. Annoncer libre une place occupée n'a pas les mêmes conséquences qu'annoncer occupée une place libre.</p>`,
+  role: `<p>La matrice de confusion est un tableau qui croise la vérité et la prédiction. Elle montre d'un coup d'œil les bonnes réponses et les deux types d'erreurs.</p>`,
+  analogie: `<p>Une alarme incendie peut réussir ou se tromper de deux façons : sonner sans feu, ou rester muette pendant un feu. Compter toutes les erreurs ensemble cacherait cette différence.</p>`,
+  principe: `<p>On montre au modèle des vignettes mises de côté et on compare ses réponses à la vérité. Chaque vignette tombe dans une des quatre cases. La diagonale contient les bonnes réponses.</p>`,
+  theorie: `<p>En prenant « occupée » comme classe positive :</p>
+  <ul><li><b>VP</b>, vrai positif : occupée, prédite occupée.</li><li><b>VN</b>, vrai négatif : libre, prédite libre.</li><li><b>FP</b>, faux positif : libre, prédite occupée.</li><li><b>FN</b>, faux négatif : occupée, prédite libre.</li></ul>
+  <p class="note">Une même place photographiée à quelques minutes d'intervalle donne deux images presque identiques. Si l'une sert à apprendre et l'autre à évaluer, le résultat paraît meilleur qu'il ne l'est. Mieux vaut séparer par jour ou par caméra.</p>`,
+  algo: ["Prendre les vignettes de test, jamais vues pendant l'apprentissage.", "Demander une prédiction pour chacune.", "Comparer la prédiction à l'étiquette réelle.", "Ajouter 1 dans la case correspondante.", "Lire la diagonale (réussites), puis les deux autres cases (erreurs)."],
+  code: String.raw`from sklearn.metrics import confusion_matrix
+
+y_pred = modele.predict(X_test)
+
+# Lignes : classe réelle. Colonnes : classe prédite. Ordre : libre, occupée.
+matrice = confusion_matrix(y_test, y_pred, labels=[0, 1])
+vn, fp, fn, vp = matrice.ravel()
+
+print("Libres bien reconnues      (VN) :", vn)
+print("Libres annoncées occupées  (FP) :", fp)
+print("Occupées annoncées libres  (FN) :", fn)
+print("Occupées bien reconnues    (VP) :", vp)`,
+  alternatives: [["Matrice en pourcentages", "Plus facile à comparer quand une classe est plus fréquente que l'autre (<code>normalize=\"true\"</code>)."], ["Regarder les vignettes mal classées", "Ne donne pas de chiffre, mais aide à comprendre la cause des erreurs."]],
+  choix: `<p><b>Pourquoi cette matrice ?</b> Avec deux classes, elle tient en quatre nombres, et toutes les mesures de l'étape suivante s'en déduisent.</p>`,
+  resultat: { texte: "Évaluation sur 9 215 places de test, prises des journées jamais vues pendant l'apprentissage : 133 erreurs.", champs: [["VP","4 194"], ["VN","4 888"], ["FP","33"], ["FN","100"]] }
+},
+/* ---------------------------------------------------------------- 12 */
+{
+  phase: 5, titre: "Accuracy, précision, rappel et F1", court: "Accuracy, précision, F1",
+  objectif: `<p>Résumer la qualité du système en quelques nombres, calculés à partir de la matrice de confusion.</p>`,
+  role: `<p>Ces mesures permettent de comparer deux versions d'un système de façon objective. Chacune répond à une question différente.</p>`,
+  analogie: `<p>Un pêcheur lance son filet. La <b>précision</b> demande : dans le filet, quelle part est vraiment du poisson ? Le <b>rappel</b> demande : de tous les poissons du lac, quelle part a été attrapée ?</p>`,
+  principe: `<ul><li><b>Accuracy</b> : quelle part de toutes les réponses est juste ?</li><li><b>Précision</b> : quand le système dit « occupée », a-t-il raison ?</li><li><b>Rappel</b> : parmi les places vraiment occupées, combien sont trouvées ?</li><li><b>F1</b> : un équilibre entre précision et rappel.</li></ul>`,
+  theorie: `<div class="formule">Accuracy = (VP + VN) / (VP + VN + FP + FN)<br>Précision = VP / (VP + FP)<br>Rappel = VP / (VP + FN)<br>F1 = 2 · Précision · Rappel / (Précision + Rappel)</div>
+  <p>Toutes vont de 0 (très mauvais) à 1 (parfait). L'accuracy peut tromper : si presque toutes les places sont occupées, répondre toujours « occupée » donne une bonne accuracy sans rien avoir appris.</p>`,
+  algo: ["Reprendre VP, VN, FP et FN de l'étape 11.", "Calculer l'accuracy.", "Calculer la précision et le rappel de la classe « occupée ».", "Combiner les deux dans le F1.", "Publier les quatre valeurs avec la façon dont les données ont été séparées."],
+  code: String.raw`from sklearn.metrics import (accuracy_score, f1_score,
+                             precision_score, recall_score)
+
+mesures = {
+    "Accuracy": accuracy_score(y_test, y_pred),
+    "Précision": precision_score(y_test, y_pred, zero_division=0),
+    "Rappel": recall_score(y_test, y_pred, zero_division=0),
+    "F1-score": f1_score(y_test, y_pred, zero_division=0),
+}
+
+for nom, valeur in mesures.items():
+    print(nom, ":", round(valeur, 3))`,
+  alternatives: [["Accuracy équilibrée", "Moyenne des réussites de chaque classe. Plus juste si une classe domine."], ["Courbe précision-rappel", "Montre l'effet du seuil de décision, au lieu d'un seul point de fonctionnement."], ["Validation croisée", "Répète l'évaluation sur plusieurs découpages pour mesurer la stabilité du résultat."]],
+  choix: `<p><b>Pourquoi ces quatre mesures ?</b> Elles sont standard, comparables d'un projet à l'autre, et se complètent.</p>`,
+  resultat: { texte: "Mesures sur l'ensemble de test : 156 photos, 9 215 places.", champs: [["Accuracy","98,6 %"], ["Précision","99,2 %"], ["Rappel","97,7 %"], ["F1-score","98,4 %"]] }
+},
+/* ---------------------------------------------------------------- 13 */
+{
+  phase: 6, titre: "Limites du système", court: "Limites du système",
+  objectif: `<p>Repérer les situations où le système risque de se tromper, pour l'utiliser en connaissance de cause.</p>`,
+  role: `<p>Tout modèle a un domaine où il est fiable. Décrire ses limites fait partie du travail, au même titre que décrire son fonctionnement.</p>`,
+  analogie: `<p>Des lunettes de soleil sont parfaites sur la plage et gênantes dans un tunnel. L'outil n'est pas mauvais : il n'a pas été prévu pour cette situation.</p>`,
+  principe: `<ul><li><b>Ombre</b> : son bord net ressemble au contour d'un objet.</li><li><b>Pluie</b> : les reflets changent la texture du bitume.</li><li><b>Nuit</b> : peu de contraste, donc peu de contours à lire.</li><li><b>Voiture mal cadrée</b> : elle déborde du masque, ou une voisine y entre.</li></ul>
+  <p>Ces risques se déduisent du fonctionnement de la méthode. L'ombre, la nuit et le cadrage ont été simulés sur les vignettes de test.</p>`,
+  theorie: `<p>Un modèle suppose que les images futures ressemblent à celles de l'apprentissage. Quand ce n'est plus vrai, on parle de <b>changement de distribution</b> :</p>
+  <div class="formule">P<sub>apprentissage</sub>(x) ≠ P<sub>utilisation</sub>(x)</div>
+  <p>LBP résiste à un éclaircissement uniforme, mais pas à une ombre qui coupe la place. HOG tolère un petit décalage, pas une place à moitié hors du masque. Et si la caméra bouge, tous les masques sont à refaire.</p>`,
+  algo: ["Choisir une vignette que le modèle classe correctement.", "Simuler une difficulté : assombrir, décaler, ajouter une ombre.", "Classer la vignette modifiée.", "Noter si la décision a changé.", "Recommencer sur toutes les vignettes de test et comparer les difficultés."],
+  code: String.raw`import cv2
+import numpy as np
+
+def assombrir(image):
+    return cv2.convertScaleAbs(image, alpha=0.35, beta=0)
+
+def ombre_partielle(image):
+    sortie = image.copy()
+    moitie = sortie.shape[1] // 2
+    sortie[:, :moitie] = cv2.convertScaleAbs(sortie[:, :moitie], alpha=0.4)
+    return sortie
+
+def decaler(image):
+    h, l = image.shape[:2]
+    M = np.float32([[1, 0, l * 0.3], [0, 1, 0]])
+    return cv2.warpAffine(image, M, (l, h), borderMode=cv2.BORDER_REFLECT)
+
+# Intensités d'exemple. Ces tests imitent les difficultés, sans les remplacer.
+TESTS = {"nuit": assombrir, "ombre": ombre_partielle, "cadrage": decaler}
+
+for nom, modifier in TESTS.items():
+    changements = [classer_place(v) != classer_place(modifier(v))
+                   for v in images_test]
+    print(nom, "| part de décisions modifiées :", np.mean(changements))`,
+  alternatives: [["Évaluer sur de vraies images difficiles", "La meilleure méthode, si l'on dispose d'images de nuit ou de pluie étiquetées."], ["Demander l'avis d'un agent du parking", "Fait remonter des cas auxquels on n'avait pas pensé, sans mesure chiffrée."]],
+  choix: `<p><b>Pourquoi des difficultés simulées ?</b> Elles se testent tout de suite, avec les images déjà disponibles, et montrent où porter l'effort.</p>`,
+  resultat: { texte: "Part des décisions de test qui changent quand on simule la difficulté.", champs: [["Mauvais cadrage","13,8 %"], ["Ombre partielle","5,7 %"], ["Nuit","5,3 %"], "Pluie"] }
+},
+/* ---------------------------------------------------------------- 14 */
+{
+  phase: 6, titre: "Améliorations possibles", court: "Améliorations",
+  objectif: `<p>Proposer des suites réalistes au projet, chacune répondant à une limite de l'étape 13. Ce sont des <b>pistes</b>, pas des travaux déjà réalisés.</p>`,
+  role: `<p>Une bonne liste d'améliorations relie chaque idée à un problème précis et à une façon de vérifier qu'elle fonctionne.</p>`,
+  analogie: `<p>Un cuisinier goûte son plat avant de changer la recette. Il ajoute un ingrédient, goûte de nouveau, et ne garde que ce qui améliore vraiment le goût.</p>`,
+  principe: `<ul><li><b>Améliorer le dataset</b> : plus d'exemples difficiles, étiquettes vérifiées.</li><li><b>Couvrir la météo</b> : soleil, pluie, nuit, ombres.</li><li><b>Varier les caméras</b> : autres hauteurs, angles et parkings.</li></ul>
+  <p>On change une chose à la fois, puis on mesure.</p>`,
+  theorie: `<p>Un modèle <b>généralise</b> bien s'il réussit sur des situations nouvelles. Pour le vérifier, on garde une caméra entière pour le test et on apprend sur les autres, à tour de rôle :</p>
+  <div class="formule">score moyen = (1 / K) · Σ<sub>k=1…K</sub> score( caméra k gardée pour le test )</div>
+  <p>L'<b>augmentation de données</b> crée des variantes des images d'apprentissage. Elle ne s'applique jamais aux images de test.</p>`,
+  algo: ["Choisir une limite à traiter.", "Ajouter des exemples qui la représentent, réels de préférence.", "Réentraîner le SVM avec la même méthode.", "Évaluer sur une caméra ou une journée jamais vue.", "Garder le changement seulement s'il apporte un gain mesuré."],
+  code: String.raw`import cv2
+import numpy as np
+from sklearn.model_selection import LeaveOneGroupOut, cross_val_score
+
+def augmenter(image):
+    """Variantes réalistes d'une vignette d'apprentissage."""
+    return [
+        image,
+        cv2.flip(image, 1),                            # effet miroir
+        cv2.convertScaleAbs(image, alpha=0.6),         # plus sombre
+        cv2.convertScaleAbs(image, alpha=1.0, beta=40) # plus claire
+    ]
+
+def evaluer_par_camera(X, y, cameras):
+    """Apprend sur toutes les caméras sauf une, teste sur celle-ci."""
+    return cross_val_score(modele, X, y, groups=cameras,
+                           cv=LeaveOneGroupOut(), scoring="f1")
+
+# "cameras" contient un identifiant de caméra par vignette, par exemple :
+# scores = evaluer_par_camera(X, y, cameras)
+# print(np.mean(scores))`,
+  alternatives: [["Régler C par recherche sur grille", "<code>GridSearchCV</code> teste plusieurs valeurs. Simple, mais ne corrige pas un manque d'exemples variés."], ["Réduire les caractéristiques avec une ACP", "Modèle plus léger, au prix d'une étape de plus."], ["Voter sur plusieurs images d'une vidéo", "Stabilise la réponse sans toucher au modèle."]],
+  choix: `<p><b>Pourquoi commencer par les données ?</b> Les limites de l'étape 13 viennent surtout de situations peu ou pas représentées dans les exemples.</p>`,
+  resultat: { texte: "Trois pistes futures, non testées à ce jour.", champs: ["Gain attendu", "Résultats après amélioration"] }
+}
+];
+
+/* =====================================================================
+   2. MOTEUR 3D MINIMAL (Canvas 2D, projection perspective)
+   Repère : x vers la droite, y vers le haut, z vers le spectateur.
+   Chaque scène empile des primitives ; rendu() les trie puis les dessine.
+   ===================================================================== */
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const VERT = "#4BE0A0", ROUGE = "#FF7583", CRAIE = "#F1F5FF", GRIS = "#9FB0D6", TRAIT = "#3A4F88", BITUME = "#24345F";
+
+const borne = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const mix = (a, b, k) => a + (b - a) * k;
+/* Progression douce de 0 à 1 lorsque t passe de a à b. */
+const rampe = (t, a, b) => { const k = borne((t - a) / (b - a)); return k * k * (3 - 2 * k); };
+/* Générateur pseudo-aléatoire à graine : les scènes sont reproductibles. */
+const hasard = g => () => { g = (g * 1664525 + 1013904223) >>> 0; return g / 4294967296; };
+
+const cacheRGB = {};
+function rgb(c) {
+  if (typeof c !== "string") return c;
+  return cacheRGB[c] || (cacheRGB[c] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+}
+function teinte(c, k = 1, a = 1) {
+  const v = rgb(c);
+  return `rgba(${Math.min(255, v[0] * k) | 0},${Math.min(255, v[1] * k) | 0},${Math.min(255, v[2] * k) | 0},${a})`;
+}
+const melange = (c1, c2, k) => { const a = rgb(c1), b = rgb(c2); return a.map((v, i) => mix(v, b[i], k)); };
+
+const R = {
+  L: 0, H: 0, elements: [], textes: [],
+  cam: { lacet: 0, tangage: .4, dist: 14 },
+  vise: { lacet: 0, tangage: .4, dist: 14 },
+  cy: 0, cs: 1, sy: 0, cp: 1, sp: 0, f: 1,
+
+  prepare(balancement) {
+    const l = this.cam.lacet + balancement, p = this.cam.tangage;
+    this.cl = Math.cos(l); this.sl = Math.sin(l); this.cp = Math.cos(p); this.sp = Math.sin(p);
+    this.f = Math.min(this.L * 1.2, this.H * 1.25);
+    this.ech = borne(this.L / 720, .68, 1.15);          // taille des textes
+    this.elements.length = 0; this.textes.length = 0;
+  },
+  proj(p) {
+    const x = p[0] * this.cl - p[2] * this.sl, z1 = p[0] * this.sl + p[2] * this.cl;
+    const y = p[1] * this.cp - z1 * this.sp, z = p[1] * this.sp + z1 * this.cp;
+    const d = Math.max(.5, this.cam.dist - z), s = this.f / d;
+    return { x: this.L / 2 + x * s, y: this.H * .53 - y * s, d, s };
+  },
+
+  /* o : { a: opacité, l: couche, d: profondeur imposée, bord, ep } */
+  poly(points, couleur, o = {}) {
+    if (o.a !== undefined && o.a <= .01) return;
+    const q = points.map(p => this.proj(p));
+    let d = 0; for (const p of q) d += p.d;
+    this.elements.push({ t: 0, q, d: o.d ?? d / q.length, l: o.l ?? 5,
+      f: couleur ? teinte(couleur, o.k ?? 1, o.a ?? 1) : null,
+      s: o.bord ? teinte(o.bord, 1, o.ab ?? o.a ?? 1) : null, ep: o.ep || 1, tirets: o.tirets });
+  },
+  ligne(a, b, couleur, ep = 1.5, o = {}) {
+    if (o.a !== undefined && o.a <= .01) return;
+    const p = this.proj(a), q = this.proj(b);
+    this.elements.push({ t: 1, q: [p, q], d: o.d ?? (p.d + q.d) / 2, l: o.l ?? 5, s: teinte(couleur, 1, o.a ?? 1), ep, fleche: o.fleche, tirets: o.tirets });
+  },
+  point(p, r, couleur, o = {}) {
+    if (o.a !== undefined && o.a <= .01) return;
+    const q = this.proj(p);
+    this.elements.push({ t: 2, q: [q], d: o.d ?? q.d, l: o.l ?? 5, r: r * q.s, c: couleur, a: o.a ?? 1, anneau: o.anneau });
+  },
+  /* o : { taille, c, a, fond, gras, dy } */
+  texte(p, s, o = {}) {
+    if (o.a !== undefined && o.a <= .02) return;
+    this.textes.push({ q: this.proj(p), s: String(s), o });
+  },
+
+  /* Boîte pleine ; seules les faces tournées vers la caméra sont tracées. */
+  boite(cx, cy, cz, lx, ly, lz, couleur, o = {}) {
+    if (o.a !== undefined && o.a <= .01) return;
+    const c = Math.cos(o.ry || 0), s = Math.sin(o.ry || 0), a = lx / 2, b = ly / 2, e = lz / 2;
+    const S = (x, y, z) => [cx + x * c + z * s, cy + y, cz - x * s + z * c];
+    const v = [S(-a, -b, -e), S(a, -b, -e), S(a, b, -e), S(-a, b, -e), S(-a, -b, e), S(a, -b, e), S(a, b, e), S(-a, b, e)];
+    const q = v.map(p => this.proj(p)), d = o.d ?? this.proj([cx, cy, cz]).d;
+    const faces = [[3, 7, 6, 2, 1], [4, 5, 6, 7, .8], [1, 0, 3, 2, .7], [5, 1, 2, 6, .64], [0, 4, 7, 3, .72], [0, 1, 5, 4, .45]];
+    for (const f of faces) {
+      const A = q[f[0]], B = q[f[1]], C = q[f[2]];
+      if ((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) >= 0) continue;
+      this.elements.push({ t: 0, q: [A, B, C, q[f[3]]], d, l: o.l ?? 5, f: o.fil ? null : teinte(couleur, f[4], o.a ?? 1),
+        s: o.fil ? teinte(couleur, 1, o.a ?? 1) : o.bord ? teinte(o.bord, 1, o.ab ?? o.a ?? 1) : teinte(couleur, f[4], (o.a ?? 1) * .6), ep: o.ep || .6, tirets: o.tirets });
+    }
+  },
+
+  rendu() {
+    const g = ctx;
+    this.elements.sort((a, b) => a.l - b.l || b.d - a.d);
+    g.lineJoin = "round"; g.lineCap = "round";
+    for (const e of this.elements) {
+      if (e.t === 2) {
+        const q = e.q[0], r = Math.max(.6, e.r);
+        g.beginPath(); g.arc(q.x, q.y, r, 0, 7);
+        if (e.anneau) { g.strokeStyle = teinte(e.c, 1, e.a); g.lineWidth = 2; g.stroke(); continue; }
+        g.fillStyle = teinte(e.c, .72, e.a); g.fill();
+        g.beginPath(); g.arc(q.x - r * .2, q.y - r * .22, r * .68, 0, 7); g.fillStyle = teinte(e.c, 1.12, e.a); g.fill();
+        continue;
+      }
+      g.setLineDash(e.tirets ? [6, 5] : []);
+      g.beginPath(); g.moveTo(e.q[0].x, e.q[0].y);
+      for (let i = 1; i < e.q.length; i++) g.lineTo(e.q[i].x, e.q[i].y);
+      if (e.t === 0) {
+        g.closePath();
+        if (e.f) { g.fillStyle = e.f; g.fill(); }
+        if (e.s) { g.strokeStyle = e.s; g.lineWidth = e.ep; g.stroke(); }
+      } else {
+        g.strokeStyle = e.s; g.lineWidth = e.ep; g.stroke();
+        if (e.fleche) this.pointe(e);
+      }
+    }
+    g.setLineDash([]);
+    this.textes.sort((a, b) => b.q.d - a.q.d);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    for (const { q, s, o } of this.textes) {
+      const taille = Math.max(11, (o.taille || 15) * this.ech);
+      g.globalAlpha = o.a ?? 1;
+      g.font = `${o.gras === false ? 500 : 600} ${taille}px "Space Grotesk",system-ui,sans-serif`;
+      const y = q.y + (o.dy || 0) * this.ech, l = g.measureText(s).width;
+      const x = borne(q.x, l / 2 + 10, Math.max(l / 2 + 10, this.L - l / 2 - 10));
+      if (o.fond) {
+        g.fillStyle = teinte(o.fond, 1, 1);
+        g.fillRect(x - l / 2 - 9, y - taille * .82, l + 18, taille * 1.64);
+      } else { g.strokeStyle = "rgba(10,20,48,.85)"; g.lineWidth = 4; g.strokeText(s, x, y); }
+      g.fillStyle = teinte(o.c || CRAIE); g.fillText(s, x, y);
+    }
+    g.globalAlpha = 1;
+  },
+  pointe(e) {
+    const [a, b] = e.q, n = Math.hypot(b.x - a.x, b.y - a.y); if (n < 2) return;
+    const h = Math.min(n * .6, 4 + e.ep * 2.2), ux = (b.x - a.x) / n, uy = (b.y - a.y) / n;
+    ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(b.x + ux * 2, b.y + uy * 2);
+    ctx.lineTo(b.x - ux * h - uy * h * .6, b.y - uy * h + ux * h * .6);
+    ctx.lineTo(b.x - ux * h + uy * h * .6, b.y - uy * h - ux * h * .6);
+    ctx.closePath(); ctx.fillStyle = e.s; ctx.fill();
+  }
+};
+
+/* =====================================================================
+   3. VIGNETTES SYNTHÉTIQUES ET VRAIS CALCULS LBP / HOG / SVM
+   Les images sont dessinées par programme (aucune image PKLot), mais les
+   descripteurs et l'apprentissage montrés sont réellement calculés.
+   ===================================================================== */
+function creerVignette(occupee, n = 16, graine = 7) {
+  const r = hasard(graine), px = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x + .5) / n, v = (y + .5) / n;
+    let g = .36 + r() * .07, voiture = false;
+    if (u < 1 / n * 1.2 || u > 1 - 1 / n * 1.2) g = .9;                       // lignes peintes
+    if (occupee && u > .22 && u < .78 && v > .1 && v < .92) {
+      const coin = (u < .3 || u > .7) && (v < .17 || v > .86);
+      if (!coin) {
+        voiture = true; g = .7;
+        if (v > .28 && v < .42 && u > .28 && u < .72) g = .13;                // pare-brise
+        else if (v > .7 && v < .79 && u > .28 && u < .72) g = .16;            // lunette arrière
+        else if (v >= .42 && v <= .7 && u > .3 && u < .7) g = .84;            // toit
+      }
+    }
+    px.push({ g, voiture });
+  }
+  return { n, px, g: (x, y) => px[borne(y, 0, n - 1) * n + borne(x, 0, n - 1)].g };
+}
+const V_LIBRE = creerVignette(false), V_OCC = creerVignette(true);
+const V_LIBRE8 = creerVignette(false, 9), V_OCC8 = creerVignette(true, 9);
+
+const VOISINS = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+const LBP16 = [V_LIBRE, V_OCC].map(v => {
+  const h = Array(16).fill(0);
+  for (let y = 1; y < v.n - 1; y++) for (let x = 1; x < v.n - 1; x++) {
+    let c = 0; VOISINS.forEach(([dx, dy], i) => { if (v.g(x + dx, y + dy) >= v.g(x, y)) c += 1 << i; });
+    h[c >> 4]++;
+  }
+  const m = Math.max(...h); return h.map(k => k / m);
+});
+function gradient(v, x, y) {
+  const gx = v.g(x + 1, y) - v.g(x - 1, y), gy = v.g(x, y + 1) - v.g(x, y - 1);
+  return { gx, gy, m: Math.hypot(gx, gy), a: ((Math.atan2(gy, gx) * 180 / Math.PI) + 180) % 180 };
+}
+const HOG = [V_LIBRE, V_OCC].map(v => {
+  const cellules = [];
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+    const h = Array(9).fill(0);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const g = gradient(v, cx * 4 + x, cy * 4 + y); h[Math.min(8, Math.floor(g.a / 20))] += g.m;
+    }
+    cellules.push(h);
+  }
+  const m = Math.max(...cellules.flat()) || 1; return cellules.map(h => h.map(k => k / m));
+});
+const MAX_HOG = HOG.map(c => c.map(h => { const m = Math.max(...h); return m ? h.map(k => k / m) : h; }));
+
+/* Nuage de points fictif, puis véritable descente de sous-gradient. */
+const NUAGE = (() => {
+  const r = hasard(21), n = [.8, .42, -.43], pts = [], N = Math.hypot(...n);
+  while (pts.length < 64) {
+    const p = [0, 1, 2].map(() => (r() + r() - 1) * 3.1);
+    p[1] *= .8;
+    const s = (p[0] * n[0] + p[1] * n[1] + p[2] * n[2]) / N;
+    const c = pts.length % 2 ? 1 : -1;
+    if (s * c > .55 && s * c < 2.7) pts.push({ p, c });
+  }
+  return pts;
+})();
+const HISTOIRE = (() => {
+  let w = [-.25, .35, .9], b = -.5; const suite = [];
+  for (let i = 0; i <= 24000; i++) {
+    let err = 0; const gw = [0, 0, 0]; let gb = 0;
+    for (const { p, c } of NUAGE) {
+      const f = w[0] * p[0] + w[1] * p[1] + w[2] * p[2] + b;
+      if (f * c <= 0) err++;
+      if (f * c < 1) { gw[0] += c * p[0]; gw[1] += c * p[1]; gw[2] += c * p[2]; gb += c; }
+    }
+    if (i % 5 === 0) suite.push({ w: [...w], b, err });
+    const pas = .0002 / (1 + i / 8000);
+    w = w.map((v, k) => v - pas * (v / 6 - gw[k])); b += pas * gb;
+  }
+  /* On garde des positions régulièrement espacées selon le mouvement réel du plan,
+     pour que l'animation reste lisible du début à la fin. */
+  const forme = m => { const N = Math.hypot(...m.w); return [...m.w.map(v => v / N), m.b / N / 3]; };
+  const cumul = [0];
+  for (let i = 1; i < suite.length; i++) {
+    const a = forme(suite[i - 1]), z = forme(suite[i]);
+    cumul.push(cumul[i - 1] + Math.hypot(...a.map((v, k) => v - z[k])));
+  }
+  const total = cumul[cumul.length - 1], choix = [];
+  for (let k = 0, i = 0; k <= 150; k++) { while (i < suite.length - 1 && cumul[i] < total * k / 150) i++; choix.push(suite[i]); }
+  choix[150] = suite[suite.length - 1];
+  return choix;
+})();
+const SVM = HISTOIRE[HISTOIRE.length - 1];
+const scoreSVM = (m, p) => m.w[0] * p[0] + m.w[1] * p[1] + m.w[2] * p[2] + m.b;
+
+/* =====================================================================
+   4. OBJETS RÉUTILISABLES
+   ===================================================================== */
+/* Dessine une vignette dans le plan (u, v) centré en c. o.valeur transforme un pixel en couleur. */
+function image3D(vig, c, u, v, o = {}) {
+  const n = vig.n, e = (1 - (o.ecart || 0)) / 2, d = R.proj(c).d - (o.devant || 0);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const px = vig.px[y * n + x], i = (x + .5) / n - .5, j = .5 - (y + .5) / n, h = e / n;
+    const P = (a, b) => [0, 1, 2].map(k => c[k] + u[k] * (i + a * h) + v[k] * (j + b * h));
+    const col = o.valeur ? o.valeur(px) : grisBleu(px.g);
+    R.poly([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], col, { a: o.a ?? 1, d, l: o.l, bord: o.ecart || o.a < .99 ? null : col, ep: .7 });
+  }
+  if (o.cadre) {
+    const Q = (a, b) => [0, 1, 2].map(k => c[k] + u[k] * a * .53 + v[k] * b * .53);
+    R.poly([Q(-1, -1), Q(1, -1), Q(1, 1), Q(-1, 1)], null, { bord: o.cadre, ep: 2.5, a: o.a ?? 1, d: d - .01, l: o.l });
+  }
+}
+const grisBleu = g => [g * 232 + 6, g * 238 + 10, g * 246 + 16];
+
+function voiture(x, y, z, couleur, o = {}) {
+  const ry = o.ry || 0, k = o.k || 1, a = o.a ?? 1, d = R.proj([x, y + .3 * k, z]).d, l = o.l;
+  const S = (dx, dz) => [x + (dx * Math.cos(ry) + dz * Math.sin(ry)) * k, z + (-dx * Math.sin(ry) + dz * Math.cos(ry)) * k];
+  for (const [i, j] of [[-.36, -.52], [.36, -.52], [-.36, .52], [.36, .52]]) { const [wx, wz] = S(i, j); R.boite(wx, y + .1 * k, wz, .14 * k, .2 * k, .28 * k, "#0C1531", { ry, a, d: d + .03, l }); }
+  R.boite(x, y + .26 * k, z, .78 * k, .28 * k, 1.66 * k, couleur, { ry, a, d: d + .01, l });
+  const [vx, vz] = S(0, .08);
+  R.boite(vx, y + .5 * k, vz, .66 * k, .22 * k, .9 * k, "#1B2C5C", { ry, a, d: d - .01, l });
+  R.boite(vx, y + .64 * k, vz, .6 * k, .06 * k, .7 * k, couleur, { ry, a, d: d - .02, l });
+}
+const plan = (x, y, z, lx, lz, couleur, o = {}) => R.poly([[x - lx / 2, y, z - lz / 2], [x + lx / 2, y, z - lz / 2], [x + lx / 2, y, z + lz / 2], [x - lx / 2, y, z + lz / 2]], couleur, o);
+const panneau = (x, y, z, l, h, couleur, o = {}) => R.poly([[x - l / 2, y - h / 2, z], [x + l / 2, y - h / 2, z], [x + l / 2, y + h / 2, z], [x - l / 2, y + h / 2, z]], couleur, o);
+
+/* Une place de parking peinte au sol. */
+function place(x, y, z, l, p, o = {}) {
+  const a = o.a ?? 1, c = o.c || CRAIE;
+  plan(x, y, z, l, p, o.sol || BITUME, { l: o.l ?? 1, a });
+  for (const s of [-1, 1]) R.ligne([x + s * l / 2, y + .01, z - p / 2], [x + s * l / 2, y + .01, z + p / 2], c, 2.5, { l: (o.l ?? 1) + .1, a });
+  if (o.fond !== false) R.ligne([x - l / 2, y + .01, z - p / 2], [x + l / 2, y + .01, z - p / 2], c, 2.5, { l: (o.l ?? 1) + .1, a });
+}
+
+/* Dix places réutilisées dans les étapes 1 et 2 : 1 = occupée. */
+const PARKING = [1, 0, 1, 1, 0, 0, 1, 1, 0, 1];
+const PEINTURES = ["#E8EDF9", "#6FA8FF", "#FFB066", "#C9D2E8", "#8FD3C8", "#FF9AA5"];
+
+/* Mini-photo de parking posée à plat (étape 1). */
+function photoParking(x, y, z, ry, a) {
+  const c = Math.cos(ry), s = Math.sin(ry), S = (i, j) => [x + i * c + j * s, y, z - i * s + j * c], d = R.proj([x, y, z]).d;
+  const Q = (i, j, l, h, col, k) => R.poly([S(i - l, j - h), S(i + l, j - h), S(i + l, j + h), S(i - l, j + h)], col, { a, d: d - k });
+  Q(0, 0, 1.55, 1.05, CRAIE, 0); Q(0, 0, 1.45, .95, BITUME, .001);
+  PARKING.forEach((o, i) => {
+    const px = -1.12 + (i % 5) * .56, pz = i < 5 ? -.52 : .52;
+    Q(px - .28, pz, .012, .34, CRAIE, .002); Q(px + .28, pz, .012, .34, CRAIE, .002);
+    if (o) { Q(px, pz, .16, .28, PEINTURES[i % 6], .003); Q(px, pz - .08, .12, .05, "#14224A", .004); }
+  });
+}
+function histogramme(valeurs, x, y, z, largeur, hauteur, couleur, o = {}) {
+  const n = valeurs.length, l = largeur / n;
+  valeurs.forEach((v, i) => {
+    const h = Math.max(.02, v * hauteur * (o.k ?? 1));
+    R.boite(x + (i - (n - 1) / 2) * l, y + h / 2, z, l * .72, h, o.prof || .22, o.actif === i ? CRAIE : couleur, { a: o.a ?? 1 });
+  });
+  R.ligne([x - largeur / 2, y, z + .15], [x + largeur / 2, y, z + .15], GRIS, 1.5, { a: o.a ?? 1 });
+}
+
+/* Plan w·x + b = decalage, découpé en tuiles pour un tri correct avec les points. */
+function planSVM(m, decalage, couleur, o = {}) {
+  const N = Math.hypot(...m.w), n = m.w.map(v => v / N), t = (decalage - m.b) / N, c = n.map(v => v * t);
+  let u = [n[2], 0, -n[0]]; const U = Math.hypot(...u) || 1; u = u.map(v => v / U);
+  const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+  const T = o.taille || 2.7, k = 8, P = (a, b) => c.map((x, i) => x + u[i] * a + v[i] * b);
+  for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) {
+    const A = -T + 2 * T * i / k, B = -T + 2 * T * j / k, e = 2 * T / k;
+    R.poly([P(A, B), P(A + e, B), P(A + e, B + e), P(A, B + e)], couleur, { a: o.a ?? .3, bord: couleur, ab: (o.a ?? .3) * .75, ep: .7 });
+  }
+}
+function axes() {
+  const o = [-3.2, -2.5, -3.2];
+  for (const [d, nom] of [[[6.4, 0, 0], "caractéristique 1"], [[0, 5, 0], "caractéristique 2"], [[0, 0, 6.4], "caractéristique 3"]]) {
+    const f = o.map((v, i) => v + d[i]);
+    R.ligne(o, f, TRAIT, 2, { fleche: true, l: 1 }); R.texte(f, nom, { taille: 13, c: GRIS, gras: false, dy: 14 });
+  }
+}
+function legendeClasses(a = 1) {
+  R.point([-1.9, 3.15, 0], .12, VERT, { l: 9, a }); R.texte([-1.2, 3.15, 0], "Libre", { c: VERT, a });
+  R.point([.7, 3.15, 0], .12, ROUGE, { l: 9, a }); R.texte([1.65, 3.15, 0], "Occupée", { c: ROUGE, a });
+}
+const NP = "Non précisé";
+
+/* =====================================================================
+   5. LES 14 SCÈNES
+   { duree, cam: [lacet, tangage, distance], textes: [[t, légende]], dessine(t, couleur, tour) }
+   ===================================================================== */
+const SCENES = [
+/* 1 — Empilements d'images PKLot */
+{ duree: 16, cam: [-.28, .5, 13.4],
+  textes: [[0, "Les photos de parking du dataset PKLot s'empilent : ce sont les exemples du projet."], [6, "De chaque photo, on tire des vignettes : une place par image."], [11, "Chaque vignette reçoit une étiquette, Libre ou Occupée. Le projet utilise 656 photos."]],
+  dessine(t, c) {
+    plan(0, -2.02, 0, 13, 7, "#101D45", { l: 0 });
+    const r = hasard(3);
+    for (let i = 0; i < 12; i++) {
+      const k = rampe(t, i * .4, i * .4 + .9), j = (r() - .5) * .16;
+      if (k > 0) photoParking(-3.3, -2 + i * .13 + (1 - k) * 5, 0, j, k);
+    }
+    R.texte([-3.3, -2, 1.4], "Images PKLot", { dy: 22 });
+    const n = [0, 0];
+    for (let i = 0; i < 20; i++) {
+      const o = PARKING[i % 10], k = rampe(t, 6 + i * .3, 7.3 + i * .3), rang = n[o]++;
+      if (k <= 0) continue;
+      const x = mix(-3.3, o ? 4.1 : 1.5, k), y = mix(-.4, -2 + rang * .15, k) + Math.sin(k * Math.PI) * 2.2;
+      R.boite(x, y - .05, .2, 1.72, .08, 1.72, o ? ROUGE : VERT, {});
+      image3D(o ? V_OCC8 : V_LIBRE8, [x, y, .2], [1.55, 0, 0], [0, 0, -1.55], { devant: .02 });
+    }
+    const a = rampe(t, 7, 8);
+    R.texte([1.5, -2, 1.4], "Libre", { c: VERT, a, dy: 22, taille: 17 }); R.texte([4.1, -2, 1.4], "Occupée", { c: ROUGE, a, dy: 22, taille: 17 });
+  } },
+
+/* 2 — Caméra vue du dessus et découpage */
+{ duree: 17, cam: [-.3, .72, 15],
+  textes: [[0, "Une caméra fixe regarde le parking d'en haut. Les places sont toujours au même endroit dans l'image."], [3.5, "On pose un masque sur chaque place : quatre coins dont les coordonnées ne changent jamais."], [9.5, "Chaque masque découpe sa place : on obtient une vignette individuelle."]],
+  dessine(t, c) {
+    plan(0, -1.5, 0, 9, 6.6, "#1A2850", { l: 0 });
+    const cam = [0, 3.1, -1];
+    PARKING.forEach((o, i) => {
+      const x = -3 + (i % 5) * 1.5, z = i < 5 ? -1.95 : 1.95;
+      place(x, -1.49, z, 1.5, 2.2, { fond: false });
+      if (o) voiture(x, -1.49, z, PEINTURES[i % 6], { ry: i < 5 ? 0 : Math.PI });
+      const m = rampe(t, 3.5 + i * .5, 4 + i * .5), actif = t > 3.5 + i * .5 && t < 4 + i * .5;
+      if (m > 0) R.poly([[x - .7, -.75, z - 1.05], [x + .7, -.75, z - 1.05], [x + .7, -.75, z + 1.05], [x - .7, -.75, z + 1.05]], c, { a: actif ? .4 : .12, bord: c, ab: m, ep: 2.5, l: 6 });
+      if (actif) for (const [a, b] of [[-.7, -1.05], [.7, -1.05], [.7, 1.05], [-.7, 1.05]]) R.ligne(cam, [x + a, -.75, z + b], c, 1.2, { a: .7, l: 7 });
+      const k = rampe(t, 9.5 + i * .3, 11 + i * .3);
+      if (k > 0) {
+        const p = [mix(x, -3.24 + i * .72, k), mix(-.7, .1, k) + Math.sin(k * Math.PI) * 1.4, mix(z, 4.1, k)], s = mix(1.3, .64, k);
+        image3D(o ? V_OCC8 : V_LIBRE8, p, [s, 0, 0], [0, s * mix(0, .62, k), -s * mix(1, .75, k)], { l: 8, cadre: c, a: borne(k * 4) });
+      }
+    });
+    R.ligne([0, 3.1, -4.2], [0, 3.1, -1.4], GRIS, 5, { l: 7 }); R.ligne([0, -1.5, -4.2], [0, 3.1, -4.2], GRIS, 5, { l: 2 });
+    R.boite(...cam, .8, .42, .7, CRAIE, { l: 7.5 }); R.boite(0, 2.8, -1, .34, .24, .34, "#14224A", { l: 7.4 });
+    R.texte([0, 3.6, -1], "Caméra fixe", {});
+  } },
+
+/* 3 — Grille de pixels en relief */
+{ duree: 18, cam: [-.55, .8, 13.5],
+  textes: [[0, "Voici une vignette telle que nous la voyons : une place occupée, vue du dessus."], [3, "En se rapprochant, l'image est une grille de petits carrés : les pixels."], [6.5, "Chaque pixel est un nombre. Plus il est clair, plus sa colonne monte."], [11.5, "L'ordinateur lit cette grille case par case, de 0 (noir) à 255 (blanc)."]],
+  dessine(t, c) {
+    const v = V_OCC, n = v.n, e = rampe(t, 3, 4.6) * .16, h = rampe(t, 6.5, 9), T = .4;
+    const idx = t > 11.5 ? Math.floor((t - 11.5) * 7) * 5 % (n * n) : -1;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const g = v.px[y * n + x].g, H = .04 + g * 2.1 * h, px = (x - n / 2 + .5) * T, pz = (y - n / 2 + .5) * T, vu = idx === y * n + x;
+      R.boite(px, -1.5 + H / 2, pz, T * (1 - e), H, T * (1 - e), vu ? c : grisBleu(g), {});
+      if (vu) { R.ligne([px, -1.5 + H, pz], [px, 2.2, pz], c, 2, { l: 9 }); R.texte([px, 2.2, pz], `ligne ${y}, colonne ${x} : ${Math.round(g * 255)}`, { fond: c, c: "#0A1430", taille: 16, dy: -10 }); }
+    }
+    const a = h * (idx < 0 ? 1 : 0);
+    R.texte([-4.2, .6, .4], "255 = blanc", { a, taille: 14 }); R.texte([-4.2, -1.5, .4], "0 = noir", { a, taille: 14, c: GRIS });
+    R.ligne([-4.2, -1.2, .4], [-4.2, .3, .4], c, 2.5, { a, fleche: true, l: 9 });
+  } },
+
+/* 4 — Originale, redimensionnée, normalisée */
+{ duree: 16, cam: [-.22, .16, 13.5],
+  textes: [[0, "L'image originale : en couleur, d'une taille quelconque, avec peu de contraste."], [4.5, "Elle passe en niveaux de gris et prend la taille commune à toutes les vignettes."], [9.5, "La normalisation étire les valeurs : le plus sombre devient noir, le plus clair devient blanc. Compare les histogrammes."]],
+  dessine(t, c) {
+    const terne = g => .3 + g * .32, norme = g => borne((g - .13) / .77);
+    const k1 = rampe(t, 4.5, 6.5), k2 = rampe(t, 9.5, 11.5);
+    image3D(V_OCC, [-3.8, .7, 0], [2, 0, 0], [0, 3.1, 0], { cadre: GRIS, valeur: p => { const g = terne(p.g); return p.voiture ? [g * 330, g * 190, g * 150] : [g * 225, g * 235, g * 245]; } });
+    R.texte([-3.8, 2.75, 0], "Originale", {});
+    const cartes = [[k1, -3.8, 0, terne, "Redimensionnée"], [k2, 0, 3.8, norme, "Normalisée"]];
+    for (const [k, x0, x1, f, nom] of cartes) {
+      if (k <= 0) continue;
+      const x = mix(x0, x1, k);
+      image3D(V_OCC, [x, .7, .3 * Math.sin(k * Math.PI) + .02], [2.3, 0, 0], [0, 2.3, 0], { cadre: c, valeur: p => grisBleu(f(p.g)), a: borne(k * 3) });
+      R.texte([x, 2.35, 0], nom, { a: k });
+      R.ligne([x1 - 2.45, .7, 0], [x1 - 1.5, .7, 0], c, 4, { fleche: true, a: k });
+      const h = Array(16).fill(0); V_OCC.px.forEach(p => h[Math.min(15, Math.floor(f(p.g) * 16))]++);
+      const m = Math.max(...h);
+      histogramme(h.map(v => v / m), x1, -2.5, 0, 2.5, 1.35, c, { a: k, k });
+      R.texte([x1 - 1.25, -2.5, 0], "noir", { taille: 12, dy: 14, a: k, c: GRIS, gras: false }); R.texte([x1 + 1.25, -2.5, 0], "blanc", { taille: 12, dy: 14, a: k, c: GRIS, gras: false });
+    }
+  } },
+
+/* 5 — LBP */
+{ duree: 22, cam: [-.24, .92, 13.5],
+  textes: [[0, "Un pixel (au centre) et ses huit voisins. La hauteur représente la luminosité."], [2.5, "On compare chaque voisin au centre : 1 s'il est supérieur ou égal, 0 sinon."], [12, "Chaque voisin a un poids. On additionne les poids des voisins qui valent 1 : 2 + 4 + 8 + 16 = 30."], [16.5, "On recommence pour tous les pixels et on compte les codes. Cet histogramme décrit la texture."]],
+  dessine(t, c) {
+    const g = [[52, 60, 71], [48, 58, 90], [40, 55, 83]], ordre = VOISINS, X = -2.5, T = 1.3, H = v => v / 42;
+    const actif = Math.floor((t - 2.5) / 1.15), local = (t - 2.5) / 1.15 - actif;
+    const pos = (dx, dy) => [X + dx * T, -1.8, dy * T];
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
+      const v = g[y][x], p = pos(x - 1, y - 1), centre = x === 1 && y === 1, i = ordre.findIndex(o => o[0] === x - 1 && o[1] === y - 1);
+      const fait = !centre && t > 2.5 && (i < actif || (i === actif && local > .45)), un = v >= 58;
+      R.boite(p[0], p[1] + H(v) / 2, p[2], 1.16, H(v), 1.16, centre ? c : fait ? (un ? "#DCE6FF" : "#33477F") : grisBleu(v / 125), { bord: i === actif && t > 2.5 ? c : null, ep: 3 });
+      R.texte([p[0], p[1] + H(v), p[2]], centre ? "centre " + v : v, { dy: -9, taille: 14, fond: centre ? c : null, c: centre ? "#0A1430" : CRAIE });
+      if (fait) R.texte([p[0], p[1] + H(v), p[2]], t > 12 ? (un ? "+" + (1 << i) : "0") : un ? "1" : "0", { dy: -34, taille: 21, c: un ? c : GRIS });
+      if (i === actif && t > 2.5) R.ligne([p[0], p[1] + H(v) + .15, p[2]], [X, -1.8 + H(58) + .15, 0], c, 3, { l: 9 });
+    }
+    const n = borne(actif + (local > .45 ? 1 : 0), 0, 8);
+    if (t > 2.5) {
+      R.texte([2.9, 2.7, 0], "Réponses, dans l'ordre", { taille: 13, c: GRIS, gras: false });
+      ordre.forEach(([dx, dy], i) => { const un = g[dy + 1][dx + 1] >= 58; R.texte([.95 + i * .56, 2.1, 0], i < n ? (un ? 1 : 0) : "·", { taille: 24, c: i < n && un ? c : GRIS }); });
+    }
+    R.texte([2.5, .95, 0], "code LBP = 30", { a: rampe(t, 12.8, 13.8), fond: c, c: "#0A1430", taille: 19 });
+    const k = rampe(t, 16.5, 18.5);
+    if (k > 0) { histogramme(LBP16[1], 2.9, -1.8, 0, 4.6, 2.2, c, { k, a: k, actif: 1 }); R.texte([2.9, -1.8, 0], "codes 0 à 255, regroupés par 16", { taille: 13, dy: 34, c: GRIS, a: k, gras: false }); }
+  } },
+
+/* 6 — HOG */
+{ duree: 22, cam: [-.2, .22, 13.5],
+  textes: [[0, "La vignette prétraitée. HOG cherche où la lumière change, et dans quelle direction."], [3, "Chaque flèche est un gradient : elle pointe vers le plus clair, sa longueur indique la force du changement."], [7.5, "On découpe la vignette en cellules et on range les flèches de chaque cellule selon leur direction."], [18, "Mis bout à bout, les histogrammes de toutes les cellules décrivent la forme de la voiture."]],
+  dessine(t, c) {
+    const v = V_OCC, T = 4.3, X = -2.6, Y = .2, n = v.n, px = T / n;
+    image3D(v, [X, Y, 0], [T, 0, 0], [0, T, 0], { a: mix(1, .42, rampe(t, 3, 4.5)), l: 3 });
+    const cel = t > 7.5 && t < 18 ? Math.floor((t - 7.5) / 10.5 * 16) : -1, pro = (t - 7.5) / 10.5 * 16 - cel;
+    const kf = rampe(t, 3, 5);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const g = gradient(v, x, y); if (g.m < .05) continue;
+      const dans = cel < 0 || (Math.floor(y / 4) * 4 + Math.floor(x / 4) === cel);
+      const cx = X + (x + .5 - n / 2) * px, cy = Y - (y + .5 - n / 2) * px, L = kf * px * (.45 + .75 * g.m) / g.m;
+      R.ligne([cx - g.gx * L / 2, cy + g.gy * L / 2, .12], [cx + g.gx * L / 2, cy - g.gy * L / 2, .12], dans ? c : "#7D8FC0", dans ? 2.4 : 1.2, { fleche: true, a: kf, l: 6 });
+    }
+    const kg = rampe(t, 7, 8);
+    if (kg > 0) for (let i = 0; i <= 4; i++) {
+      const d = -T / 2 + i * T / 4;
+      R.ligne([X + d, Y - T / 2, .15], [X + d, Y + T / 2, .15], CRAIE, 1.3, { a: kg * .7, l: 7 }); R.ligne([X - T / 2, Y + d, .15], [X + T / 2, Y + d, .15], CRAIE, 1.3, { a: kg * .7, l: 7 });
+    }
+    if (cel >= 0) {
+      const cx = X - T / 2 + (cel % 4 + .5) * T / 4, cy = Y + T / 2 - (Math.floor(cel / 4) + .5) * T / 4;
+      panneau(cx, cy, .2, T / 4, T / 4, c, { a: .18, bord: c, ab: 1, ep: 3.5, l: 8 });
+      histogramme(MAX_HOG[1][cel].map(h => h * rampe(pro, 0, .6)), 3, -1.6, 0, 4.4, 2.8, c, {});
+      R.texte([3, 1.75, 0], `Cellule ${cel + 1} : directions des flèches`, { taille: 15 });
+      ["0°", "", "40°", "", "80°", "", "120°", "", "160°"].forEach((s, i) => R.texte([3 + (i - 4) * 4.4 / 9, -1.6, .1], s, { taille: 12, dy: 16, c: GRIS, gras: false }));
+      if (Math.max(...MAX_HOG[1][cel]) === 0) R.texte([3, 0, 0], "aucun contour ici", { c: GRIS });
+    }
+    if (t >= 18) {
+      const k = rampe(t, 18, 20);
+      HOG[1].forEach((h, i) => histogramme(h, 1.45 + (i % 4) * 1.12, 1.35 - Math.floor(i / 4) * 1.15, 0, .95, .85, c, { k, prof: .1 }));
+      R.texte([3.1, 2.75, 0], "Vecteur HOG", { a: k });
+    }
+  } },
+
+/* 7 — Nuage de points et plan SVM */
+{ duree: 18, cam: [-.12, .3, 13.5],
+  textes: [[0, "Chaque vignette devient un point. Sa position dépend de ses caractéristiques LBP et HOG."], [5, "Le SVM linéaire place un plan entre les deux groupes."], [9, "Il choisit le plan qui laisse le couloir le plus large de chaque côté : c'est la marge."], [13, "Les points cerclés touchent le couloir. Ces vecteurs de support fixent à eux seuls la position du plan."]],
+  dessine(t, c) {
+    axes(); legendeClasses();
+    NUAGE.forEach(({ p, c: s }, i) => {
+      const k = rampe(t, i * .06, i * .06 + .5); if (!k) return;
+      R.point(p, .13 * k, s > 0 ? ROUGE : VERT);
+      if (Math.abs(scoreSVM(SVM, p)) < 1.06) R.point(p, .24, CRAIE, { anneau: true, a: rampe(t, 13, 14) });
+    });
+    const k = rampe(t, 5, 7);
+    if (k > 0) planSVM(SVM, 0, c, { a: .16 * k, taille: 2.7 * k });
+    const m = rampe(t, 9, 11);
+    if (m > 0) { planSVM(SVM, m, ROUGE, { a: .1 * m }); planSVM(SVM, -m, VERT, { a: .1 * m }); }
+  } },
+
+/* 8 — Le plan se déplace */
+{ duree: 19, cam: [-.12, .3, 13.5],
+  textes: [[0, "Le plan démarre au hasard. Les points cerclés sont du mauvais côté."], [3, "Chaque erreur pousse un peu le plan. Il tourne et glisse, tour après tour."], [13, "Les deux classes sont séparées. Le plan se cale au milieu du couloir et ne bouge presque plus."]],
+  dessine(t, c) {
+    axes(); legendeClasses();
+    const k = borne((t - 3) / 10), q = (1 - Math.pow(1 - k, 1.4)) * (HISTOIRE.length - 1), i = Math.floor(q), A = HISTOIRE[i], B = HISTOIRE[Math.min(i + 1, HISTOIRE.length - 1)], f = q - i;
+    const m = { w: A.w.map((v, j) => mix(v, B.w[j], f)), b: mix(A.b, B.b, f) };
+    let err = 0;
+    for (const { p, c: s } of NUAGE) {
+      const faux = scoreSVM(m, p) * s <= 0; if (faux) err++;
+      R.point(p, .13, s > 0 ? ROUGE : VERT); if (faux) R.point(p, .25, CRAIE, { anneau: true, l: 6 });
+    }
+    planSVM(m, 0, c, { a: .16 });
+    const r = rampe(t, 13, 15);
+    if (r > 0) { planSVM(m, r, ROUGE, { a: .1 * r }); planSVM(m, -r, VERT, { a: .1 * r }); }
+    R.texte([0, -3.1, 0], err ? `Points fictifs du mauvais côté : ${err}` : "Points fictifs du mauvais côté : aucun", { fond: err ? "#33477F" : c, c: err ? CRAIE : "#0A1430", taille: 15 });
+  } },
+
+/* 9 — Une vignette traverse le pipeline */
+{ duree: 17, cam: [-.3, .38, 14.5],
+  textes: [[0, "Une nouvelle vignette, jamais vue pendant l'apprentissage, entre dans le pipeline."], [3, "LBP mesure sa texture et produit un premier histogramme."], [7, "HOG mesure sa forme et ajoute un second histogramme."], [10.3, "Le SVM reçoit le vecteur complet et regarde de quel côté du plan il tombe."], [12.7, "La classe est prédite."]],
+  dessine(t, c, tour) {
+    const o = (tour + 1) % 2, x = mix(-5.6, 3.1, borne((t - .5) / 11.5));
+    plan(0, -1.55, 0, 12.6, 2.2, "#1A2850", { l: 0 });
+    for (let i = 0; i < 16; i++) { const p = -6.2 + ((i * .8 + t * .5) % 12.4); R.ligne([p, -1.54, -.05], [p + .35, -1.54, -.05], CRAIE, 3, { a: .5, l: 1 }); }
+    [["LBP", -3], ["HOG", 0], ["SVM", 3]].forEach(([nom, px]) => {
+      const pres = Math.abs(x - px) < 1.1, col = pres ? c : "#41568F";
+      R.boite(px, 0, -1.15, .5, 3.1, .24, col, { l: 4 }); R.boite(px, 1.7, 0, .5, .3, 2.55, col, { l: x > px ? 4.5 : 6 }); R.boite(px, 0, 1.15, .5, 3.1, .24, col, { l: x > px - .4 && x < px + .4 ? 6 : 5.5, a: .85 });
+      R.texte([px, 2.3, 0], nom, { taille: 22, c: pres ? c : CRAIE });
+    });
+    const fond = rampe(x, -3.4, -2.6), hog = rampe(x, -.4, .4), svm = rampe(x, 2.6, 3.1);
+    if (svm < 1) {
+      const y = mix(0, .72, fond);
+      image3D(o ? V_OCC : V_LIBRE, [x, y, 0], [mix(1.9, 1.05, fond), 0, 0], [0, mix(1.9, 1.05, fond), 0], { cadre: c, a: 1 - svm, l: 5.2 });
+      if (fond > 0) histogramme(LBP16[o], x - .02 - hog * .58, -1.2, .1, 1.1, .95, "#BDE65C", { k: fond, a: 1 - svm, prof: .1 });
+      if (hog > 0) histogramme(HOG[o][5].map((v, i) => borne(v + HOG[o][9][i] * .5)), x + .62, -1.2, .1, 1.1, .95, "#43E0C4", { k: hog, a: 1 - svm, prof: .1 });
+    }
+    const k = rampe(t, 12.2, 13.2);
+    if (k > 0) { R.boite(5, 0, 0, 1.5 * k, 1.5 * k, .2, o ? ROUGE : VERT, { l: 6.5 }); R.texte([5, 0, .2], o ? "Occupée" : "Libre", { a: k, taille: 17, c: "#0A1430", fond: o ? ROUGE : VERT }); }
+    if (k > 0) image3D(o ? V_OCC : V_LIBRE, [5, 1.55, 0], [1.1, 0, 0], [0, 1.1, 0], { a: k, l: 6.5, cadre: o ? ROUGE : VERT });
+  } },
+
+/* 10 — Deux cartes */
+{ duree: 13, cam: [-.18, .2, 13],
+  textes: [[0, "Le SVM rend un score. Il ne reste que deux réponses possibles."], [3, "Le score se place sur un axe : à gauche de zéro la place est libre, à droite elle est occupée."], [7, "La classe la plus probable est mise en évidence. Probabilité chiffrée : Non précisé."]],
+  dessine(t, c, tour) {
+    const o = tour % 2 ? 0 : 1, k = rampe(t, 7, 8.2), cible = o ? 2.4 : -2.4;
+    [[0, -2.5, "Libre", VERT, V_LIBRE], [1, 2.5, "Occupée", ROUGE, V_OCC]].forEach(([id, x, nom, col, v]) => {
+      const g = id === o ? k : 0, p = id === o ? 0 : k, z = g * 1.1, a = 1 - p * .72;
+      R.boite(x, .95, z - .12, 3.1, 3.7, .18, col, { a: a * mix(.35, 1, g), bord: col, ab: a, ep: 2 });
+      image3D(v, [x, 1.3, z + .02], [2.3, 0, 0], [0, 2.3, 0], { a, devant: .2 });
+      R.texte([x, -.4, z + .05], nom, { taille: 23, a, c: g > .5 ? "#0A1430" : CRAIE, fond: g > .5 ? col : null });
+      if (g) R.texte([x, 3.1, z], "Classe retenue", { a: g, c: col });
+    });
+    R.ligne([-4.2, -2.1, .3], [4.2, -2.1, .3], GRIS, 3); R.ligne([0, -2.4, .3], [0, -1.8, .3], CRAIE, 3);
+    R.texte([0, -2.4, .3], "0", { dy: 14 }); R.texte([-3.3, -2.1, .3], "score négatif", { dy: 24, taille: 13, c: VERT }); R.texte([3.3, -2.1, .3], "score positif", { dy: 24, taille: 13, c: ROUGE });
+    const m = rampe(t, 3, 6.5), x = cible * m + Math.sin(t * 3) * .5 * (1 - m);
+    R.point([x, -2.1 + .24, .35], .24, k > .5 ? (o ? ROUGE : VERT) : c, { l: 8 });
+  } },
+
+/* 11 — Matrice de confusion */
+{ duree: 18, cam: [-.62, .66, 14],
+  textes: [[0, "On croise la vérité (lignes) et la prédiction (colonnes). Quatre cas sont possibles."], [3, "VN : la place est libre, et le système dit libre. Bonne réponse."], [6, "FP : la place est libre, mais le système la croit occupée. Erreur."], [9, "FN : la place est occupée, mais le système la croit libre. Erreur."], [12, "VP : la place est occupée, et le système dit occupée. Bonne réponse."], [15, "Sur 9 215 places de test : 9 082 bonnes réponses et 133 erreurs."]],
+  dessine(t, c) {
+    plan(0, -1.62, 0, 6.6, 6.6, "#101D45", { l: 0 });
+    [["VN", 0, 0, 4888], ["FP", 0, 1, 33], ["FN", 1, 0, 100], ["VP", 1, 1, 4194]].forEach(([nom, l, co, val], i) => {
+      const k = rampe(t, 2.6 + i * 3, 3.8 + i * 3), x = co ? 1.55 : -1.55, z = l ? 1.55 : -1.55, h = .12 + k * (.12 + val / 4888 * 1.6), juste = l === co, actif = t > 3 + i * 3 && t < 6 + i * 3;
+      R.boite(x, -1.6 + h / 2, z, 2.75, h, 2.75, juste ? c : "#475C96", { bord: actif ? CRAIE : null, ep: 3 });
+      R.texte([x, -1.6 + h, z], nom, { taille: 27, c: juste ? "#0A1430" : CRAIE, dy: -14, a: k, fond: juste ? c : "#475C96" });
+      R.texte([x, -1.6 + h, z], val.toLocaleString("fr-FR"), { taille: 16, dy: 16, a: k, fond: "#0A1430" });
+    });
+    R.texte([-1.55, -1.6, 3.5], "prédit libre", { c: VERT, dy: 14 }); R.texte([1.55, -1.6, 3.5], "prédit occupée", { c: ROUGE, dy: 14 });
+    R.texte([-3.9, -1.6, -1.55], "vérité : libre", { c: VERT }); R.texte([-4.1, -1.6, 1.55], "vérité : occupée", { c: ROUGE });
+  } },
+
+/* 12 — Barres de mesures */
+{ duree: 17, cam: [-.25, .22, 13.5],
+  textes: [[0, "Quatre mesures résument la matrice de confusion. Elles sont calculées sur 9 215 places de test."], [3, "Accuracy : la part de toutes les réponses qui sont justes."], [6.5, "Précision : quand le système annonce « occupée », a-t-il raison ?"], [10, "Rappel : parmi les places vraiment occupées, combien sont trouvées ?"], [13.5, "F1 : un équilibre entre précision et rappel."]],
+  dessine(t, c) {
+    plan(0, -2.02, 0, 11, 3, "#101D45", { l: 0 });
+    [["Accuracy", "toutes les réponses", .986], ["Précision", "VP / (VP + FP)", .992], ["Rappel", "VP / (VP + FN)", .977], ["F1", "précision et rappel", .984]].forEach(([nom, f, val], i) => {
+      const x = -3.9 + i * 2.6, actif = t > 3 + i * 3.5 && t < 6.5 + i * 3.5;
+      R.boite(x, 0, 0, 1.5, 4, 1.5, c, { a: actif ? .3 : .08, bord: c, ab: actif ? 1 : .55, ep: actif ? 2.5 : 1.4, tirets: true });
+      const h = 4 * val * rampe(t, .3 + i * .25, 1.6 + i * .25); R.boite(x, -2 + h / 2, 0, 1.3, h, 1.3, c, { a: actif ? .85 : .5 });
+      R.texte([x, .1, 0], (val * 100).toFixed(1).replace(".", ",") + " %", { fond: actif ? c : "#24345F", c: actif ? "#0A1430" : CRAIE, taille: 15 });
+      R.texte([x, 2.5, 0], nom, { taille: 18, c: actif ? c : CRAIE }); R.texte([x, -2, .9], f, { taille: 12.5, dy: 16, c: GRIS, gras: false });
+    });
+  } },
+
+/* 13 — Limites */
+{ duree: 17, cam: [-.3, .72, 14.2],
+  textes: [[0, "Quatre situations où la lecture de la place devient plus difficile."], [2, "Ombre : son bord net ressemble au contour d'un objet, alors que la place est libre."], [5.7, "Pluie : l'eau et les reflets changent la texture du bitume, donc les codes LBP."], [9.4, "Nuit : le contraste chute. Il reste peu de contours à mesurer pour HOG."], [13.1, "Voiture mal cadrée : elle sort de son masque et entre dans celui du voisin."]],
+  dessine(t, c) {
+    const actif = t < 2 ? -1 : Math.min(3, Math.floor((t - 2) / 3.7)), r = hasard(5);
+    ["Ombre", "Pluie", "Nuit", "Voiture mal cadrée"].forEach((nom, i) => {
+      const x = i % 2 ? 2.7 : -2.7, z = i < 2 ? -2.1 : 2.1, y = -.9, on = actif < 0 || actif === i, a = on ? 1 : .3;
+      R.boite(x, y - .12, z, 4.6, .2, 3.5, i === 2 ? "#0D1738" : "#22335F", { l: 1, bord: actif === i ? c : null, ep: 3, a });
+      for (const s of [-1, 0, 1]) R.ligne([x + s * 1.5, y, z - 1.2], [x + s * 1.5, y, z + 1.2], CRAIE, 2.5, { l: 2, a: a * (i === 2 ? .35 : 1) });
+      const masque = (mx, col) => R.poly([[mx - .7, y + .02, z - 1.15], [mx + .7, y + .02, z - 1.15], [mx + .7, y + .02, z + 1.15], [mx - .7, y + .02, z + 1.15]], null, { bord: col, ab: a, ep: 2.5, tirets: true, l: 3 });
+      if (i === 0) {
+        const d = Math.sin(t * .7) * .25; masque(-.75 + x, c);
+        R.poly([[x - 2.2, y + .01, z - 1.6], [x - .3 + d, y + .01, z - 1.6], [x - 1.1 + d, y + .01, z + 1.6], [x - 2.2, y + .01, z + 1.6]], "#050B1E", { a: .72 * a, l: 2.5 });
+        voiture(x + .75, y, z, "#E8EDF9", { a });
+      } else if (i === 1) {
+        masque(x - .75, c); voiture(x + .75, y, z, "#6FA8FF", { a });
+        R.poly(Array.from({ length: 14 }, (_, k) => [x - .8 + Math.cos(k * .449) * .5, y + .01, z + .2 + Math.sin(k * .449) * .75]), "#7FB4FF", { a: .4 * a, l: 2.5 });
+        for (let k = 0; k < 46; k++) { const px = x + (r() - .5) * 4.4, pz = z + (r() - .5) * 3.3, py = 2.6 - ((t * 3.4 + r() * 3.4) % 3.4); R.ligne([px, y + .1 + py + .9, pz], [px - .05, y + .1 + py + .6, pz], "#9CC4FF", 1.4, { a: a * .8, l: 6 }); }
+      } else if (i === 2) {
+        masque(x - .75, c); voiture(x - .75, y, z, "#1C2A55", { a }); voiture(x + .75, y, z, "#1A264C", { a });
+        R.point([x - 1.7, .5, z - 1.2], .2, "#FFE9A8", { a, l: 6 });
+        const v = "#FFE9A8", b = [x - 1.9, y + .15, z + 1.7];
+        R.poly([[x + 1.9, 1.5, z - 1.3], [x + 1.2, y + .02, z - .4], [x + 2.2, y + .02, z - .4]], v, { a: .16 * a, l: 6 }); R.ligne([x + 2.1, y, z - 1.4], [x + 2.1, 1.5, z - 1.4], GRIS, 3, { a, l: 3.5 }); R.point([x + 1.9, 1.5, z - 1.3], .1, v, { a, l: 6 });
+      } else {
+        masque(x - .75, c); masque(x + .75, GRIS); voiture(x - .15, y, z, "#FFB066", { ry: .3, a });
+      }
+      R.texte([x, y, z + 1.75], nom, { dy: 14, a: on ? 1 : .55, c: actif === i ? c : CRAIE, taille: 16 });
+    });
+  } },
+
+/* 14 — Pistes futures */
+{ duree: 17, cam: [-.25, .3, 14.5],
+  textes: [[0, "Le système actuel : LBP, HOG et un SVM linéaire. Trois pistes pour aller plus loin."], [3, "Amélioration du dataset : davantage d'exemples difficiles, des étiquettes vérifiées."], [7, "Conditions météo : inclure soleil, pluie, nuit et ombres dans l'apprentissage."], [11, "Caméras différentes : varier la hauteur, l'angle et le parking."], [14.5, "Ce sont des pistes futures, non testées. Chaque changement devra être mesuré."]],
+  dessine(t, c) {
+    const actif = t < 3 ? -1 : t < 7 ? 0 : t < 11 ? 1 : t < 14.5 ? 2 : -1, D = [0, -2.3, 1.2];
+    R.boite(D[0], D[1], D[2], 3.6, .7, 1.1, "#33477F", { bord: c, ep: 2 }); R.texte(D, "Système actuel", { taille: 17 });
+    [["Amélioration du dataset", -4.1], ["Conditions météo", 0], ["Caméras différentes", 4.1]].forEach(([nom, x], i) => {
+      const k = rampe(t, .5 + i * .5, 2 + i * .5), on = actif === i, a = k * (actif < 0 || on ? 1 : .4), P = [x, .1, -.4];
+      const dep = [x * .3, -1.9, 1.1], B = u => [mix(dep[0], P[0], u), mix(dep[1], P[1] - .55, u * u * .5 + u * .5), mix(dep[2], P[2], u)];
+      for (let j = 0; j < 12 * k; j++) R.ligne(B(j / 12), B((j + 1) / 12), on ? c : "#6A80BD", on ? 4 : 2.5, { l: 2 });
+      if (k >= 1) R.point(B((t * .35 + i * .3) % 1), .11, c, { l: 3 });
+      R.boite(x, .05 - .45, P[2], 3, .14, 1.9, on ? c : "#33477F", { a, l: 4 });
+      R.texte([x, 2.55, P[2]], nom, { a, taille: 16, c: on ? c : CRAIE });
+      const y = -.33, z = P[2];
+      if (i === 0) for (let j = 0; j < 9; j++) { const q = rampe(t, 1.5 + j * .45, 2.1 + j * .45); if (q) { R.boite(x + (j % 3 - 1) * .92, y + .08 + Math.floor(j / 3) * .5 + (1 - q) * 2, z, .8, .42, .8, j % 2 ? VERT : ROUGE, { a: a * q }); } }
+      if (i === 1) {
+        R.point([x - .75, y + 1.75, z - .2], .38, "#FFD876", { a }); for (let j = 0; j < 8; j++) { const g = j * .785 + t * .2; R.ligne([x - .75 + Math.cos(g) * .5, y + 1.75 + Math.sin(g) * .5, z - .2], [x - .75 + Math.cos(g) * .68, y + 1.75 + Math.sin(g) * .68, z - .2], "#FFD876", 2.5, { a }); }
+        for (const [dx, dy, r] of [[.2, 1.3, .33], [.6, 1.45, .42], [1, 1.28, .32]]) R.point([x + dx, y + dy, z + .3], r, "#C5D2F0", { a, d: 11 - dx * .01 });
+        for (let j = 0; j < 9; j++) { const u = (t * 1.1 + j * .37) % 1; R.ligne([x + .1 + j * .12, y + .95 - u * .8, z + .3], [x + .07 + j * .12, y + .8 - u * .8, z + .3], "#8FC0FF", 2, { a }); }
+        voiture(x - .7, y - .05, z + .2, "#E8EDF9", { a, k: .75 });
+      }
+      if (i === 2) {
+        voiture(x, y - .05, z, "#6FA8FF", { a, k: .8 });
+        [[-1.15, 1.2], [0, 1.85], [1.15, .9]].forEach(([dx, h], j) => {
+          R.ligne([x + dx, y, z - .8], [x + dx, y + h, z - .8], GRIS, 3, { a }); R.boite(x + dx, y + h, z - .6, .4, .26, .5, CRAIE, { a, ry: dx * -.6 });
+          if (Math.floor(t * 1.2) % 3 === j) R.poly([[x + dx, y + h, z - .35], [x - .5, y + .05, z + .8], [x + .5, y + .05, z + .8]], c, { a: .25 * a, l: 6 });
+        });
+      }
+    });
+  } }
+];
+
+/* =====================================================================
+   6. VUE GLOBALE : la rampe hélicoïdale d'un parking, une place par étape
+   ===================================================================== */
+const SPIRALE = {
+  duree: 30, cam: [-.5, .52, 15.5],
+  textes: [[0, "Une rampe de parking en spirale : 14 étapes, 7 phases. Clique sur un numéro pour t'y garer."]],
+  pos(u, r = 0) {                                    // u de 0 à 13
+    const a = 1.15 + u * .87, ray = 4.35 - u * .175 + r;
+    return [Math.cos(a) * ray, -2.55 + u * .4, Math.sin(a) * ray];
+  },
+  dessine(t, c, tour, etat) {
+    const S = 6, l = .42;
+    for (let i = -3; i < 13 * S + 3; i++) {
+      const u = i / S, v = (i + 1) / S, ph = ETAPES[borne(Math.round(u), 0, 13)].phase, A = this.pos(u, -l), B = this.pos(u, l), C = this.pos(v, l), D = this.pos(v, -l);
+      const d = R.proj(this.pos(u + .5 / S)).d, bas = p => [p[0], p[1] - .16, p[2]];
+      R.poly([B, C, bas(C), bas(B)], PHASES[ph].couleur, { k: .45, d: d + .02 }); R.poly([A, D, bas(D), bas(A)], PHASES[ph].couleur, { k: .35, d: d + .02 });
+      R.poly([A, B, C, D], PHASES[ph].couleur, { k: .8, d, bord: PHASES[ph].couleur, ep: .5, ab: .8 });
+      if (i % 2 === 0) R.ligne(this.pos(u), this.pos(v), "#0A1430", 2, { d: d - .02, a: .6 });
+    }
+    ETAPES.forEach((e, i) => {
+      const p = this.pos(i), h = [p[0], p[1] + .62, p[2]], sel = etat.survol === i, q = R.proj(h);
+      R.ligne(p, h, CRAIE, 2);
+      R.texte(h, i + 1, { taille: sel ? 21 : 17, fond: sel ? CRAIE : PHASES[e.phase].couleur, c: "#0A1430" });
+      etat.cibles[i] = { x: q.x, y: q.y, d: q.d };
+    });
+    const u = etat.derniere >= 0 && !etat.auto ? etat.derniere : (t / this.duree * 13);
+    const a = this.pos(u, .05), b = this.pos(u + .1, .05);
+    voiture(a[0], a[1] + .02, a[2], CRAIE, { k: .52, ry: Math.atan2(b[0] - a[0], b[2] - a[2]) });
+    if (etat.survol >= 0) { const p = this.pos(etat.survol); R.texte([p[0], p[1] + .62, p[2]], ETAPES[etat.survol].court, { dy: -32, taille: 16, fond: CRAIE, c: "#0A1430" }); }
+  }
+};
+
+/* =====================================================================
+   7. APPLICATION : état, interface, interactions, boucle d'affichage
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const mouvementReduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const etat = {
+  etape: -1,                 // -1 : vue globale, 0 à 13 : une étape
+  derniere: -1,              // dernière étape visitée (position de la voiture)
+  t: 0, tour: 0,
+  auto: false, pause: mouvementReduit,
+  survol: -1, cibles: [], touche: false
+};
+const vues = new Set();
+const sceneCourante = () => etat.etape < 0 ? SPIRALE : SCENES[etat.etape];
+
+/* --- Coloration minimale du code Python --- */
+const echappe = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function colorer(code) {
+  const motif = /("""[\s\S]*?"""|"(?:\\.|[^"\\\n])*")|(#[^\n]*)|\b(from|import|def|return|for|in|if|else|continue|as|and|or|not|True|False|None)\b|\b(\d+(?:\.\d+)?(?:e-?\d+)?)\b/g;
+  let sortie = "", i = 0;
+  for (const m of code.matchAll(motif)) {
+    const cl = m[1] ? "s" : m[2] ? "c" : m[3] ? "k" : "n";
+    sortie += echappe(code.slice(i, m.index)) + `<span class="${cl}">${echappe(m[0])}</span>`;
+    i = m.index + m[0].length;
+  }
+  return sortie + echappe(code.slice(i));
+}
+
+/* --- Construction de l'interface --- */
+function construireListe() {
+  $("liste").innerHTML = PHASES.map((p, k) => `<section style="--c:${p.couleur}"><h2>Phase ${k + 1} : ${p.nom}</h2><ol>` +
+    ETAPES.map((e, i) => e.phase === k ? `<li><button data-etape="${i}"><b>${i + 1}</b><span>${e.titre}</span></button></li>` : "").join("") + `</ol></section>`).join("");
+  $("rail").innerHTML = ETAPES.map(e => `<i style="--c:${PHASES[e.phase].couleur}"></i>`).join("");
+}
+const RENDU_RUBRIQUE = {
+  algo: e => `<ol>${e.algo.map(l => `<li>${l}</li>`).join("")}</ol>`,
+  code: e => `<div class="code"><button class="btn" data-copier>Copier le code</button><pre tabindex="0" aria-label="Code Python"><code>${colorer(e.code)}</code></pre></div>
+    <p class="note">Les extraits s'enchaînent d'une étape à l'autre. Les coordonnées des masques sont des exemples. Les autres réglages sont ceux du projet.</p>`,
+  alternatives: e => `<dl>${e.alternatives.map(([n, d]) => `<dt>${n}</dt><dd>${d}</dd>`).join("")}</dl>${e.choix}`,
+  resultat: e => `<p>${e.resultat.texte}</p><table class="champs"><tbody>${e.resultat.champs.map(c => Array.isArray(c) ? c : [c, NP]).map(([c, v]) => `<tr><th scope="row">${c}</th><td>${v}</td></tr>`).join("")}</tbody></table>`
+};
+function afficherFiche() {
+  const f = $("fiche");
+  if (etat.etape < 0) {
+    f.innerHTML = `<header><p>Vue globale</p><h2>De la photo du parking à la réponse</h2></header><div class="accueil">
+      <p>Ce projet détecte automatiquement les places de parking <b class="libre">libres</b> et <b class="occupee">occupées</b> à partir d'images ou de vidéos. C'est une classification binaire, réalisée avec du Machine Learning classique.</p>
+      <p>Chaque place est découpée en vignette. On en mesure la texture (LBP) et la forme (HOG), puis un SVM linéaire tranche.</p>
+      <h3>Les sept phases</h3><ul>${PHASES.map((p, k) => `<li style="--c:${p.couleur}"><button data-etape="${ETAPES.findIndex(e => e.phase === k)}">${p.nom}</button></li>`).join("")}</ul>
+      <h3>Se déplacer dans la scène</h3>
+      <p>Glisse pour tourner, utilise la molette pour zoomer, double-clique pour recentrer. Au clavier : flèches pour changer d'étape, espace pour la pause.</p>
+      <button class="btn" data-etape="0">Commencer à l'étape 1</button></div>`;
+  } else {
+    const e = ETAPES[etat.etape], n = etat.etape;
+    f.innerHTML = `<header><p>Phase ${e.phase + 1} : ${PHASES[e.phase].nom}</p><h2>${n + 1}. ${e.titre}</h2></header>
+      <div class="sauts" role="group" aria-label="Aller à une rubrique">${RUBRIQUES.map((r, i) => `<button data-rub="${i}" title="${r[1]}" aria-label="Rubrique ${i + 1} : ${r[1]}">${i + 1}</button>`).join("")}</div>` +
+      RUBRIQUES.map(([cle, nom], i) => `<section class="rub" id="rub${i}"><h3><span>${i + 1}</span>${nom}</h3>${(RENDU_RUBRIQUE[cle] || (x => x[cle]))(e)}</section>`).join("") +
+      `<div class="suite">${n > 0 ? `<button class="btn" data-etape="${n - 1}">Étape précédente</button>` : "<span></span>"}${n < 13 ? `<button class="btn" data-etape="${n + 1}">Étape suivante</button>` : `<button class="btn" data-etape="-1">Vue globale</button>`}</div>`;
+    marquerRubrique();
+  }
+  f.scrollTop = 0;
+}
+function marquerRubrique() {
+  const s = $("fiche").querySelectorAll(".sauts button"); if (!s.length) return;
+  const large = getComputedStyle($("fiche")).overflowY === "auto";
+  const haut = (large ? $("fiche").getBoundingClientRect().top : 0) + 90;
+  const fin = large && $("fiche").scrollTop + $("fiche").clientHeight >= $("fiche").scrollHeight - 4;
+  let ici = 0;
+  RUBRIQUES.forEach((_, i) => { if ($("rub" + i).getBoundingClientRect().top <= haut) ici = i; });
+  if (fin && $("fiche").scrollTop > 0) ici = 8;
+  s.forEach((b, i) => b.classList.toggle("ici", i === ici));
+}
+
+/* --- Navigation --- */
+function aller(n) {
+  etat.etape = borne(n, -1, 13); etat.t = 0; etat.tour = 0; etat.survol = -1;
+  if (n >= 0) { etat.derniere = etat.etape; vues.add(etat.etape); }
+  if (mouvementReduit && etat.pause && n >= 0) etat.t = sceneCourante().duree * .97;       // image finale, sans mouvement
+  document.documentElement.style.setProperty("--phase", n < 0 ? "#5CC2FF" : PHASES[ETAPES[n].phase].couleur);
+  recentrer(); if (!mouvementReduit) { R.cam = { ...R.vise, dist: R.vise.dist * 1.35 }; }
+  document.querySelectorAll(".liste button").forEach((b, i) => {
+    if (i === etat.etape) { b.setAttribute("aria-current", "step"); defiler(b); } else b.removeAttribute("aria-current");
+  });
+  document.querySelectorAll("#rail i").forEach((b, i) => b.classList.toggle("fait", i <= etat.etape));
+  $("progres").setAttribute("aria-valuenow", etat.etape + 1);
+  $("progresTexte").textContent = etat.etape < 0 ? "14 étapes" : `Étape ${etat.etape + 1} sur 14`;
+  canvas.setAttribute("aria-label", etat.etape < 0 ? "Scène 3D : la spirale des 14 étapes" : "Scène 3D : " + ETAPES[etat.etape].titre + ". " + sceneCourante().textes.map(x => x[1]).join(" "));
+  $("fictif").textContent = etat.etape < 0 ? "Glisse pour tourner, molette pour zoomer" : etat.etape === 10 || etat.etape === 11 ? "Résultats réels sur l'ensemble de test" : "Scène illustrative, données fictives";
+  $("temps").style.visibility = etat.etape < 0 ? "hidden" : "visible";
+  $("precedent").disabled = etat.etape <= 0; $("suivant").disabled = etat.etape >= 13;
+  $("globale").setAttribute("aria-pressed", etat.etape < 0);
+  const depuisFiche = $("fiche").contains(document.activeElement);
+  afficherFiche(); majBoutons();
+  if (depuisFiche) $("fiche").focus({ preventScroll: true });
+  if ($("toile").getBoundingClientRect().top < 0) $("toile").scrollIntoView();   // disposition mobile
+  try { history.replaceState(null, "", etat.etape < 0 ? "#spirale" : "#etape-" + (etat.etape + 1)); } catch (_) { /* aperçu isolé */ }
+}
+/* Fait défiler la liste seule, sans bouger la page. */
+function defiler(b) {
+  const l = $("liste"), a = b.getBoundingClientRect(), c = l.getBoundingClientRect();
+  if (a.top < c.top || a.bottom > c.bottom) l.scrollTop += a.top - c.top - c.height / 2;
+  if (a.left < c.left || a.right > c.right) l.scrollLeft += a.left - c.left - 20;
+}
+function recentrer() { const [lacet, tangage, dist] = sceneCourante().cam; R.vise = { lacet, tangage, dist }; etat.touche = false; }
+const zoomer = k => { R.vise.dist = borne(R.vise.dist * k, 6, 30); };
+
+const ICONE = { lire: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>', pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>' };
+function majBoutons() {
+  $("auto").setAttribute("aria-pressed", etat.auto);
+  $("pause").innerHTML = etat.pause ? ICONE.lire + "Reprendre" : ICONE.pause + "Pause";
+}
+function basculerAuto() {
+  etat.auto = !etat.auto;
+  if (etat.auto) { etat.pause = false; if (etat.etape < 0 || etat.etape === 13) aller(0); else if (mouvementReduit) etat.t = 0; }
+  majBoutons();
+}
+function basculerPause() { etat.pause = !etat.pause; majBoutons(); }
+
+/* --- Événements --- */
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.etape !== undefined) aller(+b.dataset.etape);
+  else if (b.dataset.rub !== undefined) $("rub" + b.dataset.rub).scrollIntoView({ block: "start", behavior: mouvementReduit ? "auto" : "smooth" });
+  else if (b.dataset.copier !== undefined) copier(b);
+});
+async function copier(b) {
+  const code = ETAPES[etat.etape].code; let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; }
+  catch (_) {
+    const z = document.createElement("textarea"); z.value = code; document.body.append(z); z.select();
+    try { ok = document.execCommand("copy"); } catch (_) { /* refusé */ } z.remove();
+  }
+  b.textContent = ok ? "Code copié" : "Copie bloquée : sélectionne le texte";
+  setTimeout(() => { b.textContent = "Copier le code"; }, 2200);
+}
+$("precedent").onclick = () => aller(etat.etape - 1);
+$("suivant").onclick = () => aller(etat.etape + 1);
+$("globale").onclick = () => { etat.auto = false; aller(-1); };
+$("auto").onclick = basculerAuto;
+$("pause").onclick = basculerPause;
+$("recentrer").onclick = recentrer;
+$("zoomPlus").onclick = () => zoomer(.85);
+$("zoomMoins").onclick = () => zoomer(1.18);
+$("temps").oninput = ev => { etat.t = ev.target.value / 1000 * (sceneCourante().duree - .01); };
+$("fiche").addEventListener("scroll", marquerRubrique, { passive: true });
+addEventListener("scroll", marquerRubrique, { passive: true });
+addEventListener("keydown", ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.matches("input,textarea,pre")) return;
+  const surBouton = ev.target.matches("button");
+  if (ev.key === "ArrowRight" && etat.etape < 13) aller(etat.etape + 1);
+  else if (ev.key === "ArrowLeft" && etat.etape > 0) aller(etat.etape - 1);
+  else if (ev.key === " " && !surBouton) { ev.preventDefault(); basculerPause(); }
+  else if (ev.key.toLowerCase() === "a") basculerAuto();
+  else if (ev.key.toLowerCase() === "s") $("globale").click();
+});
+
+/* Souris et tactile : glisser pour tourner, pincer ou molette pour zoomer. */
+const doigts = new Map(); let parcours = 0, ecart = 0;
+function cibleSous(ev) {
+  if (etat.etape >= 0) return -1;
+  const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top; let m = -1, d = 1e9;
+  etat.cibles.forEach((c, i) => { if (Math.hypot(c.x - x, c.y - y) < 24 && c.d < d) { d = c.d; m = i; } });
+  return m;
+}
+canvas.addEventListener("pointerdown", ev => { canvas.setPointerCapture(ev.pointerId); doigts.set(ev.pointerId, [ev.clientX, ev.clientY]); parcours = 0; ecart = 0; canvas.classList.add("tient"); });
+canvas.addEventListener("pointermove", ev => {
+  const p = doigts.get(ev.pointerId);
+  if (!p) { etat.survol = cibleSous(ev); canvas.classList.toggle("vise", etat.survol >= 0); return; }
+  const dx = ev.clientX - p[0], dy = ev.clientY - p[1]; doigts.set(ev.pointerId, [ev.clientX, ev.clientY]); parcours += Math.abs(dx) + Math.abs(dy);
+  if (doigts.size === 2) {
+    const [a, b] = [...doigts.values()], e = Math.hypot(a[0] - b[0], a[1] - b[1]); if (ecart) zoomer(ecart / e); ecart = e; return;
+  }
+  etat.touche = true;
+  R.vise.lacet -= dx * .008; R.vise.tangage = borne(R.vise.tangage + dy * .006, -.15, 1.5);
+});
+const lacher = ev => {
+  if (ev.type === "pointerup" && parcours < 6 && doigts.size === 1) { const c = cibleSous(ev); if (c >= 0) aller(c); }
+  doigts.delete(ev.pointerId); ecart = 0; if (!doigts.size) canvas.classList.remove("tient");
+};
+canvas.addEventListener("pointerup", lacher); canvas.addEventListener("pointercancel", lacher);
+canvas.addEventListener("pointerleave", () => { etat.survol = -1; });
+canvas.addEventListener("wheel", ev => { ev.preventDefault(); zoomer(Math.exp(borne(ev.deltaY, -120, 120) * .0012)); }, { passive: false });
+canvas.addEventListener("dblclick", recentrer);
+
+/* --- Boucle d'affichage --- */
+function dimensionner() {
+  const r = $("toile").getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  R.L = r.width; R.H = r.height; canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+new ResizeObserver(() => { dimensionner(); dessiner(); }).observe($("toile"));
+
+function avancer(dt) {
+  const s = sceneCourante();
+  if (!etat.pause) {
+    etat.t += dt;
+    if (etat.t >= s.duree) {
+      if (etat.auto && etat.etape === 13) { etat.auto = false; aller(-1); }
+      else if (etat.auto) aller(etat.etape + 1);
+      else { etat.t = 0; etat.tour++; }
+    }
+  }
+  const k = 1 - Math.exp(-dt * 7);
+  for (const c of ["lacet", "tangage", "dist"]) R.cam[c] = mix(R.cam[c], R.vise[c], k);
+}
+let legende = "";
+function dessiner() {
+  if (!R.L || !R.H) return;
+  const s = sceneCourante(), couleur = etat.etape < 0 ? CRAIE : PHASES[ETAPES[etat.etape].phase].couleur;
+  R.prepare(etat.touche || etat.pause ? 0 : Math.sin(etat.t * .45) * (etat.etape < 0 ? .3 : .08));
+  ctx.clearRect(0, 0, R.L, R.H);
+  s.dessine(etat.t, couleur, etat.tour, etat);
+  R.rendu();
+  const l = s.textes.filter(x => x[0] <= etat.t + .001).pop()[1];
+  if (l !== legende) $("legende").textContent = legende = l;
+  if (document.activeElement !== $("temps") || !etat.pause) $("temps").value = etat.t / s.duree * 1000;
+}
+let avant = 0;
+function boucle(ms) {
+  const dt = Math.min(.05, (ms - avant) / 1000 || 0); avant = ms;
+  avancer(dt); dessiner(); requestAnimationFrame(boucle);
+}
+
+construireListe();
+dimensionner();
+const depart = /^#etape-(\d+)$/.exec(location.hash);
+aller(depart ? borne(+depart[1], 1, 14) - 1 : -1);
+requestAnimationFrame(boucle);
+</script>
+</body>
+</html>
