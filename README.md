@@ -143,41 +143,56 @@ python main.py evaluer --ensemble validation
 
 ## Résultats
 
-Ces résultats ont été obtenus sur **un sous-ensemble de PKLot** : 746 photos disponibles, prises sur 95 journées par les trois caméras, dont 656 utilisées à cause de la limite `MAX_IMAGES`. Ils ne sont pas directement comparables à des travaux qui utilisent le dataset complet.
+PKLot contient 12 416 photos annotées. Les masques ont été créés à partir de toutes. Pour ménager la mémoire, l'apprentissage et les mesures utilisent **1 750 photos** tirées au hasard, prises par les trois caméras sur 100 journées.
 
-| Ensemble | Photos utilisées | Places étiquetées |
-|---|---|---|
-| Apprentissage | 400 | 22 865 |
-| Validation | 100 | 3 877 |
-| Test | 156 | 9 215 |
+| Ensemble | Photos | Journées | Places étiquetées |
+|---|---|---|---|
+| Apprentissage | 1 000 | 65 | 54 913 |
+| Validation | 250 | 15 | 14 294 |
+| Test | 500 | 20 | 31 444 |
 
 Aucune journée n'est partagée entre deux ensembles.
 
 | Mesure | Validation | Test |
 |---|---|---|
-| Accuracy | 97,7 % | **98,6 %** |
-| Precision | 96,8 % | **99,2 %** |
-| Recall | 97,2 % | **97,7 %** |
-| F1-score | 97,0 % | **98,4 %** |
+| Accuracy | 98,8 % | **99,2 %** |
+| Precision | 98,9 % | **99,7 %** |
+| Recall | 98,7 % | **98,6 %** |
+| F1-score | 98,8 % | **99,1 %** |
 
 Matrice de confusion sur le test, avec « occupée » comme classe positive :
 
 | | Prédite libre | Prédite occupée |
 |---|---|---|
-| **Réellement libre** | VN : 4 888 | FP : 33 |
-| **Réellement occupée** | FN : 100 | VP : 4 194 |
+| **Réellement libre** | VN : 16 769 | FP : 50 |
+| **Réellement occupée** | FN : 202 | VP : 14 423 |
 
-Sur le test, l'erreur la plus fréquente est d'annoncer libre une place occupée : 100 cas, contre 33 dans l'autre sens.
+L'erreur la plus fréquente est d'annoncer libre une place occupée : 202 cas, contre 50 dans l'autre sens.
 
-Part des décisions de test qui changent quand on simule une difficulté : 13,8 % pour un mauvais cadrage, 5,7 % pour une ombre partielle et 5,3 % pour la nuit. Le cadrage est donc le point le plus sensible.
+### Pourquoi LBP et HOG ensemble ?
 
-Les valeurs exactes sont dans `resultats/mesures_test.json` et `resultats/mesures_validation.json`. Avec le dataset complet, relancez `masques`, `entrainer` et `evaluer` : les chiffres changeront.
+Le réglage C de chaque version est choisi sur la validation.
+
+| Descripteur | C retenu | Accuracy de test | Erreurs |
+|---|---|---|---|
+| LBP seul | 0,0001 | 94,7 % | 1 681 |
+| HOG seul | 0,0003 | 98,9 % | 352 |
+| **LBP + HOG** | 0,0003 | **99,2 %** | **252** |
+
+`SVM_C` vaut donc 0,0003. Avec la valeur par défaut de Scikit-Learn (C = 1), l'accuracy de test est de 98,1 %.
+
+### Limites mesurées
+
+- **Difficultés simulées.** Part des décisions de test qui changent : 15,6 % pour un mauvais cadrage, 4,0 % pour la nuit et 1,1 % pour une ombre partielle.
+- **Caméra inconnue.** Si une caméra est absente de l'apprentissage, l'accuracy sur ses photos tombe à 93,5 % (PUCPR), 88,6 % (UFPR05) et 51,6 % (UFPR04). Le système doit donc être entraîné avec des photos de la caméra où il sera utilisé.
+
+Les mesures principales et les difficultés simulées sont dans `resultats/`. Les comparaisons de descripteurs et le test sur caméra inconnue sont détaillés dans le [rapport](rapport/rapport.pdf).
 
 ### Parking annoté
 
 ![Parking annoté par le modèle](docs/captures/parking_annote.jpg)
 
-Photo de l'ensemble de test, prise par la caméra UFPR05 le 15 mars 2013. Le modèle se trompe sur une place parmi les 40. Photo issue de PKLot (CC BY 4.0), annotations ajoutées par ce projet.
+Photo de l'ensemble de test, prise par la caméra UFPR05 le 12 avril 2013. Le modèle se trompe sur une place parmi les 40. Photo issue de PKLot (CC BY 4.0), annotations ajoutées par ce projet.
 
 ## Structure du dépôt
 
@@ -198,8 +213,8 @@ parking-space-occupancy/
 │   └── evaluation.py
 ├── masques/                   masques fixes, un JSON par position de caméra
 ├── resultats/                 mesures obtenues
-├── tests/                     un fichier de test par module
 ├── rapport/                   rapport du projet (LaTeX et PDF)
+├── tests/                     un fichier de test par module
 └── docs/
     ├── index.html             présentation interactive
     └── captures/              images de ce README
