@@ -1,0 +1,37 @@
+{
+  "ensemble": "validation",
+  "separation_par": "jour",
+  "graine": 0,
+  "donnees": {
+    "images": 250,
+    "jours": 15,
+    "cameras": {
+      "PUCPR": 90,
+      "UFPR04": 91,
+      "UFPR05": 69
+    },
+    "meteo": {
+      "Rainy": 30,
+      "Sunny": 145,
+      "Cloudy": 75
+    }
+  },
+  "mesures": {
+    "places": 14294,
+    "accuracy": 0.9876171820344201,
+    "precision": 0.9889740486755412,
+    "rappel": 0.987248322147651,
+    "f1": 0.9881104319204675,
+    "matrice_confusion": {
+      "VN": 6762,
+      "FP": 82,
+      "FN": 95,
+      "VP": 7355
+    }
+  },
+  "decisions_modifiees_par_difficulte_simulee": {
+    "nuit": 0.0476423674268924,
+    "ombre": 0.011263467189030362,
+    "cadrage": 0.1837134462012033
+  }
+}
