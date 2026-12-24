@@ -3,8 +3,8 @@
 Ce module ne contient que des constantes : aucun calcul, aucune lecture de
 fichier. Les autres modules les utilisent comme valeurs par défaut.
 
-Les nombres sont des choix de départ, pas des valeurs optimisées. Ceux des
-étapes 4 à 8 sont identiques aux exemples de la présentation interactive.
+Les nombres sont des choix de départ, sauf C, réglé sur la validation. Ceux des
+étapes 4 à 7 sont identiques aux exemples de la présentation interactive.
 """
 
 from pathlib import Path
@@ -30,7 +30,7 @@ GRAINE = 0                      # même graine = même séparation
 
 # Nombre maximal d'images de parking par ensemble (None = toutes). Chaque image
 # contient plusieurs dizaines de places : cette limite protège la mémoire.
-MAX_IMAGES = {"apprentissage": 400, "validation": 100, "test": 200}
+MAX_IMAGES = {"apprentissage": 1000, "validation": 250, "test": 500}
 
 # --- Étape 2 : découpage ----------------------------------------------------
 # Écart maximal, en pixels, entre un masque et la place annotée. Au-delà, la
@@ -47,5 +47,5 @@ HOG_CELLULE = (8, 8)
 HOG_DIRECTIONS = 9
 
 # --- Étapes 7 et 8 : SVM linéaire -------------------------------------------
-SVM_C = 1.0
+SVM_C = 0.0003                  # choisi sur la validation (voir README)
 SVM_MAX_ITER = 10_000
