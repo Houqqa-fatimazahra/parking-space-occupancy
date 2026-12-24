@@ -1,0 +1,14 @@
+\documentclass[11pt,border=2pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[scaled=0.92]{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}\usetikzlibrary{arrows.meta}
+\definecolor{vert}{HTML}{1B6B24}\definecolor{fond}{HTML}{D9EBDB}\definecolor{gris}{HTML}{5B6270}
+\newcommand{\grille}[9]{\foreach \v/\x/\y in {#1/0/2,#2/1/2,#3/2/2,#4/2/1,#5/2/0,#6/1/0,#7/0/0,#8/0/1}{\node[minimum size=1cm,draw=gris] at (\x,\y){\v};}\node[minimum size=1cm,draw=vert,very thick,fill=fond] at (1,1){#9};}
+\begin{document}
+\begin{tikzpicture}[f/.style={-{Stealth},thick,vert}]
+\begin{scope}\grille{52}{60}{71}{90}{83}{55}{40}{48}{58}\node at (1,3){Valeurs de gris};\end{scope}
+\draw[f](2.75,1)--node[above,font=\footnotesize]{$\geq 58$ ?}(4.25,1);
+\begin{scope}[xshift=5cm]\grille{0}{1}{1}{1}{1}{0}{0}{0}{}\node at (1,3){Réponses};\end{scope}
+\draw[f](7.75,1)--node[above,font=\footnotesize]{poids}(9.25,1);
+\begin{scope}[xshift=10cm]\grille{--}{2}{4}{8}{16}{--}{--}{--}{\textbf{30}}\node at (1,3){Code : 2+4+8+16 = 30};\end{scope}
+\end{tikzpicture}
+\end{document}

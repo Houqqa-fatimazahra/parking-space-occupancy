@@ -1,0 +1,19 @@
+\documentclass[11pt,border=2pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[scaled=0.92]{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}\usetikzlibrary{arrows.meta}
+\definecolor{vert}{HTML}{1B6B24}\definecolor{fond}{HTML}{EDF5EE}
+\begin{document}
+\begin{tikzpicture}[b/.style={draw=vert,fill=fond,thick,rounded corners=2pt,align=center,font=\small,text width=2.5cm,minimum height=1.25cm,inner sep=3pt},f/.style={-{Stealth},thick,vert}]
+\node[b](a) at (0,0){\textbf{Photo}\\1280 $\times$ 720};
+\node[b](m) at (3.9,0){\textbf{Découpage}\\par masques fixes};
+\node[b](p) at (7.8,0){\textbf{Prétraitement}\\gris, contraste};
+\node[b](l) at (11.7,1){\textbf{LBP}\\256 valeurs};
+\node[b](h) at (11.7,-1){\textbf{HOG}\\1764 valeurs};
+\node[b](v) at (7.8,-3){\textbf{Vecteur}\\2020 valeurs};
+\node[b](s) at (3.9,-3){\textbf{SVM linéaire}\\signe du score};
+\node[b](d) at (0,-3){\textbf{Décision}\\libre ou occupée};
+\draw[f](a)--(m);\draw[f](m)--(p);\draw[f](p)--(l);\draw[f](p)--(h);
+\draw[f](l.east)--++(.45,0)|-(v.east);\draw[f](h.south)|-([yshift=6pt]v.east);
+\draw[f](v)--(s);\draw[f](s)--(d);
+\end{tikzpicture}
+\end{document}

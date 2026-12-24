@@ -1,308 +1,763 @@
-\documentclass[11pt,a4paper]{article}
+% Rapport de projet - Parking Space Occupancy Detection
+% Compilation : pdflatex (trois passes, pour la table des matieres) ; sur Overleaf : pdfLaTeX
+\documentclass[11pt,a4paper,oneside]{report}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage[french]{babel}
-\usepackage[scaled=.95]{helvet}
-\renewcommand{\familydefault}{\sfdefault}
-\usepackage[top=2.6cm,bottom=2.3cm,left=2.4cm,right=2.4cm,headheight=16pt]{geometry}
-\usepackage{graphicx,xcolor,colortbl,array,booktabs,tabularx,amsmath,titlesec,fancyhdr,tikz,float,caption,enumitem,listings,microtype}
-\usepackage[most]{tcolorbox}
-\usetikzlibrary{arrows.meta,positioning}
-\usepackage[hidelinks,pdftitle={Parking Space Occupancy Detection},pdfauthor={Fatima Zahra Houqqa, Oumaima Channani}]{hyperref}
-\definecolor{vert}{HTML}{1B6B24}\definecolor{vertclair}{HTML}{E8F5E9}\definecolor{emsi}{HTML}{00B050}\definecolor{honoris}{HTML}{A0003C}
-\titleformat{\section}{\Large\bfseries\color{vert}}{\thesection.}{.5em}{}[{\color{vert}\titlerule}]
-\titleformat{\subsection}{\large\bfseries\color{vert}}{\thesubsection}{.5em}{}
-\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}\captionsetup{font=small,labelfont=bf}
-\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\color{vert}\bfseries Parking Space Occupancy Detection}\fancyhead[R]{\small\color{vert}EMSI, 2026--2027}\fancyfoot[C]{\small\thepage}
-\renewcommand{\headrule}{{\color{vert}\hrule height .8pt}}
-\newtcolorbox{encadre}{colback=vertclair,colframe=vert,boxrule=0pt,leftrule=3pt,arc=0pt,boxsep=4pt}
-\newcommand{\tete}{\rowcolor{vertclair}}
-\newcommand{\pc}{\,\%}
-\lstset{language=Python,basicstyle=\ttfamily\small,keywordstyle=\color{vert}\bfseries,commentstyle=\color{gray},stringstyle=\color{honoris},frame=l,framerule=2pt,rulecolor=\color{vert},xleftmargin=10pt,framexleftmargin=6pt,showstringspaces=false,columns=fullflexible,keepspaces=true,breaklines=true,aboveskip=8pt,belowskip=4pt,
-literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {É}{{\'E}}1 {ô}{{\^o}}1}
+\usepackage[english,main=french]{babel}
+\usepackage{palatino}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.12}
+\usepackage{xcolor}
+\definecolor{vert}{HTML}{1B6B24}
+\definecolor{gris}{HTML}{5B6270}
+\definecolor{fond}{HTML}{F2F7F2}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage{caption}
+\captionsetup{font=small,labelfont={bf,color=vert},labelsep=period}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Parking Space Occupancy Detection},pdfauthor={Fatima Zahra Houqqa, Oumaima Channani}}
+
+\renewcommand{\arraystretch}{1.2}
+\emergencystretch=3em
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\pc}{~\%}
+
+\lstset{literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {ô}{{\^o}}1,basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{fond},frame=leftline,framerule=1.5pt,
+  rulecolor=\color{vert},xleftmargin=10pt,framexleftmargin=6pt,aboveskip=10pt,belowskip=8pt,
+  columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false,
+  keywordstyle=\bfseries\color{vert},commentstyle=\color{gris},captionpos=b,language=Python}
+\renewcommand{\lstlistingname}{Extrait}
+
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{vert}}{\large\MakeUppercase{Chapitre}~\thechapter}{4pt}{\huge}
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+\titleformat{\section}{\sffamily\bfseries\Large\color{vert}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\sffamily\bfseries\large}{\thesubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ #1}{}}
+\fancyhead[L]{\small\sffamily\color{gris}Détection des places de parking}
+\fancyhead[R]{\small\sffamily\color{gris}\leftmark}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+\newcommand{\horschapitre}[1]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}\markboth{#1}{}}
+\setcounter{tocdepth}{1}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+
+\makeatletter\setlength{\@fptop}{0pt}\makeatother
 \begin{document}
+
 \begin{titlepage}
-\begin{tikzpicture}[remember picture,overlay]
-\fill[emsi] ([xshift=1cm,yshift=-2.2cm]current page.north west) rectangle ([xshift=1.6cm,yshift=2cm]current page.south west);
-\fill[honoris] ([xshift=1cm,yshift=1cm]current page.south west) rectangle ([xshift=1.6cm,yshift=1.6cm]current page.south west);
-\node[anchor=north west] at ([xshift=1.9cm,yshift=-.6cm]current page.north west) {\includegraphics[width=6.6cm]{images/emsi.png}};
-\node[anchor=north east] at ([xshift=-1.2cm,yshift=-.5cm]current page.north east) {\includegraphics[width=4.2cm]{images/honoris.png}};
-\end{tikzpicture}
-\vspace*{5.5cm}
-\begin{center}
-{\Huge\bfseries Parking Space\\[4pt] Occupancy Detection\par}\vspace{.6cm}
-{\Large Détection automatique des places de parking\\ libres et occupées\par}\vspace{.6cm}
-{\large\bfseries Projet : Sujet 20 (image / vidéo)\par}\vspace{.2cm}
-{\large Ingénierie Informatique, option IA \& Data Science\par}
-\end{center}
-\vspace{2cm}
-{\large\textbf{Réalisé par :}\begin{itemize}[label=--]\item HOUQQA Fatima Zahra\item CHANNANI Oumaima\end{itemize}
-\vspace{.4cm}\textbf{Encadré par :}\begin{itemize}[label=--]\item Pr. ORCHI Houda\end{itemize}}
-\vfill\begin{center}\textit{Année universitaire 2026 -- 2027}\end{center}
+\centering
+\includegraphics[width=0.58\linewidth]{figures/logo_emsi.png}\par
+\vspace{0.4cm}
+{\sffamily\large École Marocaine des Sciences de l'Ingénieur\par}
+\vspace{0.2cm}
+{\sffamily\color{gris}5\ieme{} année Ingénierie IA et Data \textperiodcentered{} Classe 5IA1, groupe G2\par}
+\vspace{1.5cm}
+{\large\sffamily Rapport de projet\par}
+\vspace{0.15cm}
+{\sffamily Module : Vision par ordinateur \textperiodcentered{} Sujet 20\par}
+\vspace{0.8cm}
+{\color{vert}\rule{\linewidth}{1pt}\par}
+\vspace{0.5cm}
+{\sffamily\bfseries\Huge\color{vert}Parking Space\\[6pt] Occupancy Detection\par}
+\vspace{0.4cm}
+{\sffamily\Large Détection automatique des places de parking\\[2pt] libres et occupées par LBP, HOG et SVM linéaire\par}
+\vspace{0.5cm}
+{\color{vert}\rule{\linewidth}{1pt}\par}
+\vfill
+\begin{tabular}{@{}P{6.6cm}@{\hspace{1.2cm}}P{6.6cm}@{}}
+\textbf{Réalisé par} & \textbf{Encadrante}\\[3pt]
+Fatima Zahra \textsc{Houqqa} & Pr. Houda \textsc{Orchi}\\
+Oumaima \textsc{Channani} & \\
+\end{tabular}
+\vspace{1.8cm}
+
+{\sffamily\color{gris}Année universitaire 2026--2027\par}
 \end{titlepage}
 
-\section*{Résumé}
-Ce rapport présente un système qui détecte si une place de parking est libre ou occupée à partir d'une image ou d'une vidéo. Chaque place est découpée avec un masque fixe, décrite par sa texture (LBP) et sa forme (HOG), puis classée par un SVM linéaire. Le système est entraîné sur 1\,000 photos de la base PKLot et testé sur 500 autres, prises des journées jamais vues. Sur les 31\,444 places de test, l'accuracy atteint 99,2\pc{} et le F1-score 99,1\pc. Nous montrons que la combinaison LBP + HOG fait moins d'erreurs que chaque descripteur seul. Nous mesurons aussi la principale limite du système : ses performances baissent nettement sur une caméra absente de l'apprentissage.
+\pagenumbering{roman}
+\horschapitre{Résumé}
 
-\textbf{Mots-clés :} vision par ordinateur, PKLot, LBP, HOG, SVM linéaire, Scikit-Learn.
+Savoir quelles places d'un parking sont libres permet de guider les conducteurs et de réduire le temps perdu à tourner. Ce projet répond à cette question à partir d'une image ou d'une vidéo prise par une caméra fixe. Chaque place est découpée avec un masque de coordonnées, redressée en une vignette de $64\times64$ pixels, puis décrite par sa texture (motifs binaires locaux, LBP) et par sa forme (histogrammes de gradients orientés, HOG). Un SVM linéaire décide ensuite si la place est libre ou occupée.
 
-\section*{Abstract}
-This report presents a system that detects whether a parking space is free or occupied from an image or a video. Each space is cropped with a fixed mask, described by its texture (LBP) and shape (HOG), and classified by a linear SVM. The system is trained on 1,000 photos from the PKLot dataset and tested on 500 others, taken on unseen days. On the 31,444 test spaces, accuracy reaches 99.2\% and the F1-score 99.1\%. Combining LBP and HOG gives fewer errors than either descriptor alone. We also measure the main limit of the system: performance drops clearly on a camera that was not used for training.
+Le système est entraîné sur 1\,000 photos de la base PKLot et testé sur 500 autres, prises des journées qu'il n'a jamais vues. Sur les 31\,444 places de test, l'accuracy atteint 99,2\pc{} et le F1-score 99,1\pc. La combinaison de LBP et de HOG fait 28\pc{} d'erreurs de moins que HOG seul. Ces bons résultats ont une limite claire : sur une caméra absente de l'apprentissage, l'accuracy descend entre 93,5\pc{} et 51,6\pc{} selon la caméra. Le système doit donc être entraîné avec des photos du parking où il sera installé.
 
-\textbf{Keywords:} computer vision, PKLot, LBP, HOG, linear SVM, Scikit-Learn.
-\newpage
-{\small\setlength{\parskip}{0pt}\tableofcontents}
-\newpage
+\medskip
+\noindent\textbf{Mots-clés :} vision par ordinateur, stationnement, PKLot, LBP, HOG, SVM linéaire, OpenCV, Scikit-Learn.
 
-\section{Introduction générale}
-\subsection{Contexte et problématique}
-Chercher une place de parking fait perdre du temps et du carburant. Pour guider un conducteur, il faut savoir à chaque instant quelles places sont libres. On peut installer un capteur dans chaque place, mais le coût augmente avec leur nombre. Une seule caméra, au contraire, surveille des dizaines de places.
+\horschapitre{Abstract}
+\begin{otherlanguage}{english}
+Knowing which spaces of a parking lot are free helps to guide drivers and saves the time they spend searching. This project answers that question from an image or a video taken by a fixed camera. Each space is cropped with a coordinate mask, rectified into a $64\times64$ pixel patch, then described by its texture (local binary patterns, LBP) and its shape (histograms of oriented gradients, HOG). A linear SVM then decides whether the space is free or occupied.
 
-Encore faut-il savoir lire l'image. Ce projet répond à une question simple, posée pour chaque place :
-\begin{encadre}\textbf{À partir d'une photo du parking, cette place est-elle libre ou occupée ?}\end{encadre}
-C'est une \textbf{classification binaire}. La difficulté vient des conditions réelles : ombres, pluie, voitures de toutes les couleurs, branches devant la caméra, voitures mal garées.
+The system is trained on 1,000 photos from the PKLot dataset and tested on 500 others, taken on days it has never seen. On the 31,444 test spaces, accuracy reaches 99.2\% and the F1-score 99.1\%. Combining LBP and HOG makes 28\% fewer errors than HOG alone. These good results have a clear limit: on a camera that was left out of training, accuracy drops to between 93.5\% and 51.6\% depending on the camera. The system must therefore be trained with photos of the parking lot where it will be used.
 
-\subsection{Objectifs}
-\begin{enumerate}[nosep]
-\item Découper automatiquement chaque place à partir de masques de coordonnées fixes.
-\item Décrire chaque place par sa texture (LBP) et sa forme (HOG).
-\item Entraîner un classifieur léger, un SVM linéaire, avec Scikit-Learn.
-\item Reconnaître l'état de chaque place sur une image ou une vidéo.
-\item Évaluer le système de façon honnête, y compris là où il échoue.
+\medskip
+\noindent\textbf{Keywords:} computer vision, parking, PKLot, LBP, HOG, linear SVM, OpenCV, Scikit-Learn.
+\end{otherlanguage}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\horschapitre{Liste des abréviations}
+\begin{tabular}{@{}p{2.4cm}p{12.5cm}@{}}
+FN & Faux négatif : place occupée annoncée libre\\
+FP & Faux positif : place libre annoncée occupée\\
+HOG & \emph{Histogram of Oriented Gradients}, histogrammes de gradients orientés\\
+JSON & \emph{JavaScript Object Notation}, format d'échange de données\\
+LBP & \emph{Local Binary Patterns}, motifs binaires locaux\\
+LPQ & \emph{Local Phase Quantization}, descripteur de texture\\
+PUCPR & Université pontificale catholique du Paraná (parking filmé)\\
+SVM & \emph{Support Vector Machine}, machine à vecteurs de support\\
+UFPR & Université fédérale du Paraná (parking filmé)\\
+VN & Vrai négatif : place libre annoncée libre\\
+VP & Vrai positif : place occupée annoncée occupée\\
+XML & \emph{Extensible Markup Language}, format des annotations de PKLot\\
+\end{tabular}
+
+\horschapitre{Introduction générale}
+\pagenumbering{arabic}
+
+Chercher une place de stationnement coûte du temps et du carburant. Pour orienter un conducteur, un parking doit connaître à chaque instant l'état de ses places. La solution la plus directe consiste à installer un capteur dans chaque place, mais son coût augmente avec le nombre de places. Une caméra, elle, en surveille plusieurs dizaines à la fois, et beaucoup de parkings en possèdent déjà une.
+
+Il reste à faire lire l'image par un programme. Le sujet 20 du module \emph{Vision par ordinateur}, \emph{Parking Space Occupancy Detection}, demande de déterminer si chaque place est libre ou occupée à partir d'une image ou d'une vidéo. Le travail s'appuie sur la base PKLot et sur des outils classiques : des masques fixes, les descripteurs LBP et HOG, et un SVM linéaire.
+
+Tout au long du projet, nous avons voulu obtenir des chiffres auxquels on peut croire. Un score élevé est facile à produire lorsque les images de test ressemblent trop à celles de l'apprentissage. Nous avons donc séparé les données par journée, réservé l'ensemble de test à la mesure finale, puis cherché les situations où le système échoue.
+
+Le document suit l'ordre de la chaîne de traitement. Le chapitre~\ref{ch:contexte} pose le problème et les besoins, et le chapitre~\ref{ch:art} situe notre approche parmi les travaux existants. Le chapitre~\ref{ch:donnees} décrit les données. Les chapitres~\ref{ch:carac} et~\ref{ch:svm} expliquent la méthode : d'abord le passage de la photo à un vecteur de nombres, ensuite la classification. Le chapitre~\ref{ch:real} présente la réalisation logicielle. Les chapitres~\ref{ch:res} et~\ref{ch:rob} donnent les résultats et leurs limites, avant la conclusion générale.
+
+\chapter{Contexte et analyse des besoins}\label{ch:contexte}
+
+Ce chapitre définit la question posée au système, les difficultés à prévoir et ce que le programme doit savoir faire.
+
+\section{Problématique}
+Une caméra fixe filme un parking. Pour chacune des places visibles, le système doit répondre à une seule question :
+
+\begin{quote}
+\emph{À partir de cette photo, la place est-elle libre ou occupée ?}
+\end{quote}
+
+En apprentissage automatique, il s'agit d'une classification binaire. La classe 0 désigne une place libre et la classe 1 une place occupée. La question est posée séparément pour chaque place : une photo de 40 places donne donc 40 décisions indépendantes.
+
+\section{Pourquoi le problème est difficile}
+Pour un humain, la réponse est immédiate. Pour un programme, une photo n'est qu'un tableau de nombres, et ces nombres changent beaucoup sans que l'état de la place change. Le soleil dessine des ombres nettes, la pluie rend le sol brillant, une branche cache une partie de la vue. Les voitures ont toutes les couleurs, y compris celle du bitume. Enfin, une voiture mal garée déborde sur la place voisine.
+
+La position de la caméra compte aussi. Une même voiture n'a pas le même aspect vue du quatrième ou du dixième étage. Nous verrons au chapitre~\ref{ch:rob} que cette difficulté est la plus sérieuse de toutes.
+
+\section{Objectifs}
+Le projet poursuit cinq objectifs :
+\begin{enumerate}
+\item découper automatiquement chaque place à partir de masques de coordonnées fixes ;
+\item décrire chaque place par sa texture (LBP) et par sa forme (HOG) ;
+\item entraîner un classifieur léger, un SVM linéaire, avec Scikit-Learn ;
+\item reconnaître l'état de chaque place sur une image ou sur une vidéo ;
+\item évaluer le système honnêtement, y compris dans les cas où il échoue.
 \end{enumerate}
 
-\subsection{Organisation du rapport}
-La section~\ref{art} présente les travaux existants. Les sections~\ref{besoins} et~\ref{donnees} décrivent les besoins et les données. La section~\ref{methode} explique la méthode, et la section~\ref{implementation} sa mise en \oe{}uvre. La section~\ref{resultats} donne les résultats, et la section~\ref{discussion} les discute.
+\section{Besoins fonctionnels et non fonctionnels}
+Le tableau~\ref{tab:besoins} traduit ces objectifs en besoins vérifiables et indique où chacun est traité dans ce rapport.
 
-\section{État de l'art}\label{art}
-\subsection{Capteurs ou caméras}
-Deux familles de solutions existent. Les capteurs (ultrasons, magnétiques) donnent une mesure directe, mais demandent un appareil par place. Avec une caméra, un seul appareil couvre des dizaines de places. En contrepartie, le résultat dépend de la lumière, de la météo et de l'angle de vue.
+\begin{table}[!htbp]
+\centering\small
+\caption{Besoins du projet}\label{tab:besoins}
+\begin{tabularx}{\linewidth}{@{}p{1.1cm}P{3cm}Lp{1.7cm}@{}}
+\toprule
+\textbf{N\textsuperscript{o}} & \textbf{Besoin} & \textbf{Description} & \textbf{Chapitre}\\
+\midrule
+BF1 & Masques & Créer les coordonnées fixes des places de chaque caméra & \ref{ch:carac}\\
+BF2 & Apprentissage & Entraîner le modèle et le sauvegarder & \ref{ch:svm}\\
+BF3 & Reconnaissance & Annoter une image ou une vidéo : libre ou occupée & \ref{ch:real}\\
+BF4 & Évaluation & Calculer les mesures et la matrice de confusion & \ref{ch:res}\\
+\midrule
+BNF1 & Légèreté & Fonctionner sans carte graphique & \ref{ch:real}\\
+BNF2 & Rapidité & Classer les places d'une photo en moins d'une seconde & \ref{ch:res}\\
+BNF3 & Reproductibilité & Retrouver les mêmes résultats avec la même graine aléatoire & \ref{ch:real}\\
+BNF4 & Clarté & Un module par étape, tous les réglages dans un seul fichier & \ref{ch:real}\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\subsection{Travaux fondés sur des descripteurs et un SVM}
-\begin{table}[H]\centering\caption{Travaux proches de notre projet}\label{tab:art}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.9cm}X}\toprule\tete
-\textbf{Travail}&\textbf{Méthode}&\textbf{Apport}\\\midrule
-Dalal et Triggs, 2005~\cite{hog}&HOG + SVM linéaire&Introduit HOG pour reconnaître des personnes\\\addlinespace
-Masmoudi et al., 2014~\cite{masmoudi}&Homographie, SURF, HOG, SVM&Repère les places libres dans une vidéo\\\addlinespace
-Almeida et al., 2015~\cite{pklot}&LBP, LPQ + SVM à noyau gaussien&Crée la base PKLot et son protocole d'évaluation\\\addlinespace
-Dizon et al., 2017 (cité dans~\cite{revue})&LBP et HOG + SVM linéaire&Même combinaison que la nôtre\\\bottomrule
-\end{tabularx}\end{table}
-Les auteurs de PKLot obtiennent plus de 99\pc{} de bonnes réponses quand l'apprentissage et le test viennent du même parking, mais environ 89\pc{} au mieux quand le parking change~\cite{pklot}. Une revue de 2022 confirme que le passage à un autre parking ou à un autre angle de vue reste un problème ouvert, et regrette l'absence de protocole de test commun~\cite{revue}.
+\chapter{État de l'art}\label{ch:art}
 
-\subsection{Positionnement}
-Nous reprenons une chaîne classique, légère et explicable. Nous y ajoutons trois points de rigueur : une séparation des données par journée, une comparaison de LBP, de HOG et de leur combinaison, et un test sur une caméra inconnue.
+Avant de choisir une méthode, nous avons regardé comment d'autres équipes ont traité le même problème et ce qu'elles considèrent encore comme difficile.
 
-\section{Analyse des besoins}\label{besoins}
-\begin{table}[H]\centering\caption{Besoins fonctionnels et non fonctionnels}
-\begin{tabularx}{\textwidth}{lp{4cm}X}\toprule\tete\textbf{ID}&\textbf{Besoin}&\textbf{Description}\\\midrule
-BF1&Masques&Créer les coordonnées fixes des places de chaque caméra\\
-BF2&Apprentissage&Entraîner le modèle et le sauvegarder\\
-BF3&Reconnaissance&Annoter une image ou une vidéo : libre ou occupée\\
-BF4&Évaluation&Calculer les mesures et la matrice de confusion\\\midrule
-BNF1&Légèreté&Fonctionner sans carte graphique\\
-BNF2&Rapidité&Traiter une photo de parking en moins d'une seconde\\
-BNF3&Reproductibilité&Obtenir les mêmes résultats avec la même graine\\
-BNF4&Clarté&Un module par étape, tous les réglages dans un seul fichier\\\bottomrule
-\end{tabularx}\end{table}
+\section{Capteurs ou caméras}
+Deux familles de solutions coexistent. Les capteurs à ultrasons ou magnétiques mesurent directement la présence d'un véhicule, sans se soucier de la lumière. En contrepartie, il en faut un par place, avec son installation et son entretien. Avec une caméra, un seul appareil couvre tout un secteur, mais le résultat dépend de l'éclairage, de la météo et de l'angle de vue. Notre projet se place dans cette seconde famille.
 
-\section{Données : la base PKLot}\label{donnees}
-\subsection{Présentation}
-PKLot~\cite{pklot} contient 12\,417 photos de $1280\times720$ pixels, prises toutes les cinq minutes pendant plus de 30 jours. Trois caméras filment deux parkings : UFPR04 et UFPR05 depuis les 4\textsuperscript{e} et 5\textsuperscript{e} étages d'un bâtiment, PUCPR depuis un 10\textsuperscript{e} étage. Le temps est ensoleillé, nuageux ou pluvieux. Un fichier XML donne les quatre coins de chaque place et son état. Dans l'archive, 12\,416 photos ont ce fichier.
-\begin{figure}[H]\centering\includegraphics[width=\textwidth]{images/cameras.jpg}
-\caption{Les trois caméras de PKLot. En jaune, les places annotées. Photos PKLot, CC BY 4.0.}\end{figure}
+\section{Descripteurs et SVM}
+Une première génération de travaux sépare le problème en deux : on calcule d'abord des descripteurs choisis à la main, puis un classifieur apprend à les séparer. Le tableau~\ref{tab:art} présente les travaux les plus proches du nôtre.
 
-\subsection{Ce que nous avons découvert dans les données}
-L'examen des annotations a révélé trois pièges, que notre programme gère :
-\begin{itemize}[nosep]
-\item \textbf{Une caméra a bougé.} UFPR04 a eu trois positions différentes. Un seul jeu de masques découperait mal une partie des photos.
-\item \textbf{Des places n'ont pas d'état.} Elles sont ignorées.
-\item \textbf{Des photos sont dans le dossier d'un autre jour.} La date est donc lue dans le nom du fichier.
-\end{itemize}
+\begin{table}[!htbp]
+\centering\small
+\caption{Travaux proches de notre projet}\label{tab:art}
+\begin{tabularx}{\linewidth}{@{}P{3.7cm}P{4.3cm}L@{}}
+\toprule
+\textbf{Travail} & \textbf{Méthode} & \textbf{Apport}\\
+\midrule
+Dalal et Triggs, 2005~\cite{hog} & HOG et SVM linéaire & Introduit HOG pour reconnaître des personnes\\
+Masmoudi \emph{et al.}, 2014~\cite{masmoudi} & Homographie, SURF, HOG et SVM & Repère les places libres dans une vidéo\\
+Almeida \emph{et al.}, 2015~\cite{pklot} & LBP, LPQ et SVM & Crée la base PKLot et son protocole d'évaluation\\
+Dizon \emph{et al.}, 2017 (cité dans~\cite{revue}) & LBP, HOG et SVM linéaire & Utilise les mêmes descripteurs que nous\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\subsection{Séparation par journée}
-Deux photos prises à cinq minutes d'intervalle sont presque identiques. Si l'une sert à apprendre et l'autre à tester, le score est trompeur. Une journée entière va donc dans un seul ensemble, comme le recommandent les auteurs de PKLot.
+Les auteurs de PKLot dépassent 99\pc{} de bonnes réponses quand l'apprentissage et le test proviennent de la même vue. Quand le parking de test n'a pas servi à l'apprentissage, leur meilleur résultat est d'environ 89\pc~\cite{pklot}.
 
-Nous avons tiré au hasard 1\,750 photos, soit 100\,651 places étiquetées. Cette limite permet au calcul de tenir en mémoire.
-\begin{table}[H]\centering\caption{Répartition des données}\begin{tabular}{lrrrrr}\toprule\tete\textbf{Ensemble}&\textbf{Photos}&\textbf{Journées}&\textbf{Places}&\textbf{Libres}&\textbf{Occupées}\\\midrule Apprentissage&1\,000&65&54\,913&29\,505&25\,408\\Validation&250&15&14\,294&6\,844&7\,450\\Test&500&20&31\,444&16\,819&14\,625\\\bottomrule\end{tabular}\end{table}
-Les deux classes sont équilibrées. La \textbf{validation} sert à choisir les réglages, le \textbf{test} à la mesure finale.
+\section{Réseaux de neurones convolutifs}
+Des travaux plus récents confient aussi le calcul des caractéristiques à l'apprentissage, avec des réseaux convolutifs. La revue d'Almeida \emph{et al.}~\cite{revue} compare les approches publiées sur des bases ouvertes. Elle en retient deux difficultés communes : les protocoles de test varient d'un article à l'autre, et le passage à une autre caméra ou à un autre parking reste un problème ouvert.
 
-\newpage
-\section{Méthode}\label{methode}
-\subsection{Vue d'ensemble}
-\begin{figure}[H]\centering
-\begin{tikzpicture}[b/.style={draw=vert,fill=vertclair,thick,rounded corners=2pt,align=center,font=\footnotesize,text width=2.05cm,minimum height=1.15cm,inner sep=2pt},f/.style={-{Stealth},thick,vert}]
-\node[b](a) at (0,0){Photo\\du parking};\node[b](m) at (2.75,0){Découpage\\par masques};\node[b](p) at (5.5,0){Gris, $64\times64$,\\contraste};\node[b](l) at (8.25,.85){LBP\\256 valeurs};\node[b](h) at (8.25,-.85){HOG\\1\,764 valeurs};\node[b](v) at (11,0){Vecteur\\2\,020 valeurs};\node[b](s) at (13.75,0){SVM linéaire :\\libre/occupée};
-\draw[f](a)--(m);\draw[f](m)--(p);\draw[f](p)--(l);\draw[f](p)--(h);\draw[f](l)--(v);\draw[f](h)--(v);\draw[f](v)--(s);
-\end{tikzpicture}\caption{Chaîne de traitement}\end{figure}
+\section{Positionnement}
+Nous avons retenu la première approche. Elle a trois avantages dans notre contexte : elle fonctionne sans carte graphique, son modèle est très petit, et chaque étape peut être expliquée et vérifiée séparément. À cette chaîne classique, nous ajoutons trois précautions : une séparation des données par journée, une comparaison de LBP, de HOG et de leur combinaison, et un test sur une caméra absente de l'apprentissage.
 
-\subsection{Découpage avec des masques fixes}
-La caméra est fixe : une place se trouve toujours au même endroit dans l'image. Ses quatre coins sont enregistrés une fois, puis réutilisés sur toutes les photos.
+\chapter{Les données : la base PKLot}\label{ch:donnees}
 
-Vue de haut et de côté, une place forme un quadrilatère quelconque. Une \textbf{homographie} $H$ la redresse en un carré de $64\times64$ pixels :
-\[ \begin{pmatrix}x'\\y'\\w'\end{pmatrix}=H\begin{pmatrix}x\\y\\1\end{pmatrix},\qquad (x,y)\longmapsto\left(\frac{x'}{w'},\frac{y'}{w'}\right) \]
-$H$ a huit inconnues. Les quatre coins donnent huit équations, ce qui suffit à la calculer.
+La qualité d'un modèle dépend d'abord de ses données. Ce chapitre présente PKLot, les pièges que nous y avons trouvés et la manière dont nous l'avons découpée.
 
-Le programme compare les masques aux annotations. Un écart de plus de 5 pixels signifie que la caméra a bougé : il crée alors un nouveau jeu de masques.
+\section{Présentation}
+PKLot~\cite{pklot} contient 12\,417 photos de $1280\times720$ pixels, prises toutes les cinq minutes. Trois caméras filment deux parkings universitaires brésiliens. UFPR04 et UFPR05 observent le même parking depuis le 4\ieme{} et le 5\ieme{} étage d'un bâtiment. PUCPR observe l'autre depuis un 10\ieme{} étage. Le temps est ensoleillé, nuageux ou pluvieux.
 
-\subsection{Prétraitement}
-Chaque vignette est convertie en niveaux de gris, car la couleur d'une voiture ne dit rien de sa présence. Son contraste est ensuite étiré entre 0 et 255 :
-\[ I'(x,y)=255\cdot\frac{I(x,y)-\min I}{\max I-\min I} \]
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/cameras.jpg}
+\caption[Les trois caméras de PKLot]{Les trois caméras de PKLot, avec les places annotées en jaune. Photos PKLot, licence CC BY 4.0.}\label{fig:cameras}
+\end{figure}
 
-\begin{figure}[H]\centering\includegraphics[width=.92\textwidth]{images/etapes.png}
-\caption{Les étapes sur deux vignettes de test. La voiture produit des contours nombreux et organisés. Sur la place libre, les contours viennent du marquage et des voitures voisines.}\label{fig:etapes}\end{figure}
+Un fichier XML accompagne chaque photo. Il donne, pour chaque place, les quatre coins de son contour et son état. Dans l'archive que nous avons utilisée, 12\,416 photos possèdent ce fichier. Nos masques comptent 100 places pour PUCPR, 40 pour UFPR05 et 28 pour UFPR04.
 
-\subsection{Texture : motifs binaires locaux (LBP)}
-LBP~\cite{lbp} compare chaque pixel $c$ à ses huit voisins $v_i$. Un voisin au moins aussi clair que le centre donne 1, sinon 0. Les huit réponses forment un code entre 0 et 255 :
-\[ LBP(c)=\sum_{i=0}^{7} s(v_i-c)\,2^i,\qquad s(z)=\begin{cases}1&\text{si } z\geq 0\\0&\text{sinon}\end{cases} \]
-\textbf{Exemple.} Pour un pixel de valeur 58 entouré, dans le sens horaire, de 60, 50, 70, 58, 40, 90, 30 et 57, on obtient les réponses 1, 0, 1, 1, 0, 1, 0, 0. Le code vaut $1+4+8+32=45$.
+\section{Trois pièges dans les annotations}
+En examinant les annotations avant d'écrire le programme, nous avons rencontré trois situations qui auraient faussé les résultats sans provoquer la moindre erreur visible.
 
-L'histogramme des 256 codes décrit la texture : le bitume et la carrosserie n'ont pas la même répartition. Ajouter la même valeur à tous les pixels ne change aucun code, car seules les comparaisons comptent.
+\paragraph{Une caméra a bougé.} UFPR04 a eu trois positions successives. Entre la première et la deuxième, le centre des places se déplace en moyenne de 55 pixels dans l'image. Avec un seul jeu de masques, une partie des vignettes montrerait donc le bord d'une autre place. Le programme crée un jeu de masques par position (section~\ref{sec:masques}).
 
-\subsection{Forme : histogrammes de gradients orientés (HOG)}
-HOG~\cite{hog} mesure la force et la direction des changements de luminosité, donc des contours :
-\[ \|G\|=\sqrt{G_x^2+G_y^2},\qquad \theta=\arctan\left(\frac{G_y}{G_x}\right) \]
-La vignette est divisée en cellules de $8\times8$ pixels. Dans chacune, un histogramme de 9 directions additionne les forces. Les cellules sont ensuite normalisées par blocs de $2\times2$, ce qui réduit l'effet de l'éclairage. La longueur du vecteur se calcule ainsi :
-\[ \underbrace{7\times7}_{\text{blocs}}\times\underbrace{4}_{\text{cellules}}\times\underbrace{9}_{\text{directions}}=1\,764 \]
+\paragraph{Des places n'ont pas d'état.} Certaines places sont dessinées sans être déclarées libres ou occupées. Leur donner une valeur par défaut reviendrait à inventer une étiquette : elles sont ignorées.
 
-\subsection{Classification : SVM linéaire}
-Les deux descripteurs sont mis bout à bout : $256+1\,764=2\,020$ valeurs. Chaque valeur est centrée et réduite, pour qu'aucune ne domine les autres.
+\paragraph{Des photos sont rangées dans le dossier d'un autre jour.} Or notre séparation repose sur la date. Celle-ci est donc lue dans le nom du fichier, et non dans celui du dossier.
 
-Le SVM~\cite{svm} cherche le plan qui sépare les deux classes avec la plus grande marge. Avec $y_i=+1$ pour une place occupée et $-1$ pour une place libre, il minimise :
-\[ \min_{w,b}\ \frac12\|w\|^2+C\sum_{i}\max\bigl(0,\,1-y_i(w\cdot x_i+b)\bigr)^2 \]
-Le premier terme élargit la marge, le second punit les erreurs. Le réglage $C$ fixe l'équilibre entre les deux. La décision dépend du signe du score :
-\[ f(x)=w\cdot x+b,\qquad f(x)>0 \Rightarrow \text{occupée, sinon libre} \]
-\textbf{Pourquoi un SVM linéaire ?} Une décision ne demande qu'une somme pondérée. Le modèle est donc très léger et rapide.
+\section{Séparation par journée}
+Deux photos prises à cinq minutes d'intervalle sont presque identiques : les mêmes voitures occupent les mêmes places, sous la même lumière. Si l'une sert à l'apprentissage et l'autre au test, le modèle est interrogé sur ce qu'il connaît déjà, et son score devient trompeur.
 
-\section{Mise en \oe{}uvre}\label{implementation}
-\subsection{Outils et organisation}
-Le projet est écrit en Python avec NumPy, OpenCV~4, Scikit-Learn et joblib. Chaque étape correspond à un module.
-\begin{table}[H]\centering\caption{Modules du projet}\begin{tabular}{ll}\toprule\tete\textbf{Module}&\textbf{Rôle}\\\midrule
-\texttt{config.py}&Tous les réglages\\\texttt{donnees.py}&Lecture de PKLot et séparation par journée\\\texttt{decoupage.py}&Masques fixes et redressement\\\texttt{pretraitement.py}&Gris, taille, contraste\\\texttt{lbp.py}, \texttt{hog.py}&Texture et forme\\\texttt{caracteristiques.py}&Vecteur LBP + HOG\\\texttt{modele.py}&Entraînement et sauvegarde du SVM\\\texttt{reconnaissance.py}&Décision et annotation\\\texttt{evaluation.py}&Mesures et difficultés simulées\\\bottomrule\end{tabular}\end{table}
+Nous avons donc tiré au sort des journées, et non des photos. Une journée entière appartient à un seul ensemble, même si deux caméras l'ont filmée. Les auteurs de PKLot recommandent la même règle. Les journées sont réparties en 65\pc{} pour l'apprentissage, 15\pc{} pour la validation et 20\pc{} pour le test.
 
-\subsection{Extraits du code}
-Le calcul des codes LBP traite toute la vignette à la fois, sans boucle sur les pixels :
-\begin{lstlisting}
+Pour que le calcul tienne en mémoire, nous limitons ensuite le nombre de photos de chaque ensemble. Le tirage final comprend 1\,750 photos prises sur 100 journées, soit 100\,651 places étiquetées (tableau~\ref{tab:repartition}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Répartition des données}\label{tab:repartition}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Ensemble} & \textbf{Photos} & \textbf{Journées} & \textbf{Places} & \textbf{Libres} & \textbf{Occupées}\\
+\midrule
+Apprentissage & 1\,000 & 65 & 54\,913 & 29\,505 & 25\,408\\
+Validation & 250 & 15 & 14\,294 & 6\,844 & 7\,450\\
+Test & 500 & 20 & 31\,444 & 16\,819 & 14\,625\\
+\midrule
+Total & 1\,750 & 100 & 100\,651 & 53\,168 & 47\,483\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Chaque ensemble a un rôle précis. L'\textbf{apprentissage} sert à calculer le modèle, la \textbf{validation} à choisir ses réglages, et le \textbf{test} à la mesure finale. Les deux classes sont proches de l'équilibre. À titre de repère, un programme qui répondrait toujours «~libre~» aurait raison dans 53,5\pc{} des cas sur le test.
+
+\chapter{De la photo au vecteur de caractéristiques}\label{ch:carac}
+
+Un classifieur ne reçoit pas une photo, mais une liste de nombres. Ce chapitre explique comment chaque place devient un vecteur de 2\,020 valeurs. La figure~\ref{fig:chaine} donne la vue d'ensemble.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/chaine.pdf}
+\caption{Chaîne de traitement d'une place}\label{fig:chaine}
+\end{figure}
+
+\section{Découpage avec des masques fixes}\label{sec:masques}
+La caméra ne bouge pas : une place occupe donc toujours la même zone de l'image. Ses quatre coins sont enregistrés une fois pour toutes dans un fichier, que nous appelons \emph{masque}, puis réutilisés sur toutes les photos de la caméra.
+
+\subsection*{Redressement par homographie}
+Vue de haut et de côté, une place rectangulaire apparaît comme un quadrilatère quelconque. Une homographie $H$ la redresse en un carré de $64\times64$ pixels :
+\[
+\begin{pmatrix}x'\\y'\\w'\end{pmatrix}=H\begin{pmatrix}x\\y\\1\end{pmatrix},\qquad (x,y)\longmapsto\left(\frac{x'}{w'},\frac{y'}{w'}\right).
+\]
+La matrice $H$ est définie à un facteur près : elle a huit inconnues. Chacun des quatre coins fournit deux équations, soit huit au total, ce qui suffit pour la calculer.
+
+Un détail s'est révélé important. Dans PKLot, le premier coin annoté n'est pas toujours le même. Sans précaution, certaines vignettes seraient tournées ou vues en miroir. Le programme range donc les coins dans un ordre constant : haut-gauche, haut-droit, bas-droit, bas-gauche.
+
+\subsection*{Détection d'un déplacement de caméra}
+Pour chaque photo annotée, le programme mesure l'écart entre les masques connus et les places de la photo. Si le plus grand écart dépasse 5 pixels, la caméra a bougé et un nouveau jeu de masques est créé. C'est ainsi que les trois positions d'UFPR04 ont été retrouvées automatiquement.
+
+\section{Prétraitement}
+La vignette est convertie en niveaux de gris, car la couleur d'une voiture ne dit rien de sa présence. Son contraste est ensuite étiré pour occuper toute l'échelle de 0 à 255 :
+\[
+I'(x,y)=255\cdot\frac{I(x,y)-\min I}{\max I-\min I}.
+\]
+Une vignette sombre et une vignette claire deviennent ainsi plus faciles à comparer. La figure~\ref{fig:etapes} montre le résultat des étapes de ce chapitre sur une place libre et sur une place occupée.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\linewidth]{figures/etapes.png}
+\caption[Les étapes du traitement sur deux vignettes]{Les étapes du traitement sur deux vignettes de test. La voiture produit des contours nombreux et organisés. Sur la place libre, les contours viennent surtout du marquage au sol et des voitures voisines.}\label{fig:etapes}
+\end{figure}
+
+\section{La texture : motifs binaires locaux}
+Le descripteur LBP~\cite{lbp} compare chaque pixel $c$ à ses huit voisins $v_i$. Un voisin au moins aussi clair que le centre donne 1, un voisin plus sombre donne 0. Les huit réponses, lues dans un ordre fixe, forment un code compris entre 0 et 255 :
+\[
+LBP(c)=\sum_{i=0}^{7}s(v_i-c)\,2^i,\qquad s(z)=\begin{cases}1&\text{si } z\geq 0,\\0&\text{sinon.}\end{cases}
+\]
+
+La figure~\ref{fig:lbp} détaille le calcul pour un pixel. Ses voisins sont lus dans le sens horaire à partir du coin supérieur gauche. Quatre d'entre eux sont plus clairs que le centre, avec les poids 2, 4, 8 et 16 : le code vaut 30.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/lbp_exemple.pdf}
+\caption{Calcul du code LBP d'un pixel de valeur 58}\label{fig:lbp}
+\end{figure}
+
+L'histogramme des 256 codes résume la texture de la vignette : le bitume et la carrosserie n'ont pas la même répartition. Ce descripteur résiste bien aux changements de lumière uniformes. Si l'on ajoute la même valeur à tous les pixels, aucune comparaison ne change, donc aucun code non plus. En revanche, l'histogramme perd la position : il dit quels motifs sont présents, pas où ils se trouvent.
+
+\section{La forme : histogrammes de gradients orientés}
+HOG~\cite{hog} complète LBP en décrivant les contours. Il mesure en chaque pixel la force et la direction du changement de luminosité :
+\[
+\|G\|=\sqrt{G_x^2+G_y^2},\qquad \theta=\arctan\left(\frac{G_y}{G_x}\right).
+\]
+La vignette est divisée en cellules de $8\times8$ pixels. Dans chacune, un histogramme de 9 directions additionne les forces. Les cellules sont ensuite regroupées par blocs de $2\times2$, qui se chevauchent, et chaque bloc est normalisé pour réduire l'effet de l'éclairage local. La longueur du vecteur s'en déduit :
+\[
+\underbrace{7\times7}_{\text{blocs}}\times\underbrace{4}_{\text{cellules}}\times\underbrace{9}_{\text{directions}}=1\,764 .
+\]
+À la différence de LBP, HOG conserve la position des contours, puisque chaque cellule garde son propre histogramme. C'est ce qui lui permet de reconnaître la silhouette d'un véhicule.
+
+\section{Le vecteur final}
+Les deux descripteurs sont mis bout à bout : $256+1\,764=2\,020$ valeurs par place. LBP y représente moins de 13\pc{} des valeurs. La section~\ref{sec:descripteurs} vérifie que sa présence reste utile.
+
+\chapter{Classification par SVM linéaire}\label{ch:svm}
+
+Chaque place est maintenant un point dans un espace à 2\,020 dimensions. Il reste à trouver la frontière entre les places libres et les places occupées.
+
+\section{Mise à l'échelle}
+Les valeurs de LBP et de HOG n'ont pas le même ordre de grandeur. Chaque caractéristique est donc centrée et réduite, c'est-à-dire ramenée à une moyenne nulle et à un écart-type de 1. Les moyennes et les écarts-types sont calculés sur les seules données d'apprentissage, puis réutilisés tels quels ailleurs. Les recalculer sur le test reviendrait à lui emprunter de l'information.
+
+\section{Principe du SVM}
+Le SVM~\cite{svm} cherche le plan qui sépare les deux classes en laissant la plus grande marge possible. Avec $y_i=+1$ pour une place occupée et $y_i=-1$ pour une place libre, il minimise :
+\[
+\min_{w,b}\ \frac12\|w\|^2+C\sum_{i}\max\bigl(0,\,1-y_i(w\cdot x_i+b)\bigr)^2 .
+\]
+Le premier terme élargit la marge. Le second pénalise les exemples mal classés ou trop proches de la frontière. La décision dépend ensuite du signe du score :
+\[
+f(x)=w\cdot x+b,\qquad f(x)>0\ \Rightarrow\ \text{occupée, sinon libre.}
+\]
+La valeur du score apporte aussi une information : plus elle est éloignée de zéro, plus la décision est nette. Ce n'est toutefois pas une probabilité.
+
+La figure~\ref{fig:svm} illustre ce principe dans la présentation interactive du projet, avec trois caractéristiques au lieu de 2\,020.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/presentation_svm.png}
+\caption[Le SVM dans la présentation interactive]{Le SVM dans la présentation interactive du projet. Les points sont fictifs et servent à illustrer la marge.}\label{fig:svm}
+\end{figure}
+
+\section{Pourquoi un modèle linéaire ?}
+Une décision ne demande qu'une somme pondérée de 2\,020 nombres : le modèle est rapide et occupe très peu de place. Un noyau plus complexe obligerait à comparer chaque nouvelle vignette à de nombreux exemples mémorisés. Avec un vecteur aussi long, une frontière plane s'est montrée suffisante, comme le confirment les résultats du chapitre~\ref{ch:res}.
+
+\section{Choix du réglage C}\label{sec:c}
+Le paramètre $C$ règle l'équilibre entre une marge large et le respect de chaque exemple. Nous avons essayé sept valeurs, de $10^{-5}$ à 1, et retenu la meilleure sur la validation : $C=0{,}0003$ (figure~\ref{fig:reglages}, à gauche).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/reglages.png}
+\caption[Choix de C et du nombre de photos]{Accuracy de validation selon le réglage $C$, à gauche (valeur retenue cerclée), et selon le nombre de photos d'apprentissage avec $C=0{,}0003$, à droite.}\label{fig:reglages}
+\end{figure}
+
+Ce réglage compte. Avec la valeur par défaut de Scikit-Learn, $C=1$, l'accuracy de test est de 98,1\pc{} au lieu de 99,2\pc. Un $C$ élevé pousse probablement le modèle à suivre de trop près les exemples d'apprentissage.
+
+La courbe de droite répond à une autre question : faut-il davantage de photos ? Le gain est rapide jusqu'à une centaine de photos, puis il ralentit. Passer de 400 à 1\,000 photos ajoute moins de 0,2 point. Utiliser toute la base apporterait donc sans doute peu, pour un coût en mémoire bien plus élevé.
+
+\chapter{Réalisation logicielle}\label{ch:real}
+
+Ce chapitre décrit le programme : son organisation, ses parties essentielles et les moyens employés pour vérifier qu'il fonctionne.
+
+\section{Outils et organisation}
+Le projet est écrit en Python, avec NumPy pour les calculs, OpenCV~4 pour les images, Scikit-Learn pour le SVM et les mesures, et joblib pour la sauvegarde du modèle. La version~4 d'OpenCV est imposée, car HOG n'est plus fourni par le paquet \code{opencv-python} de la version~5. Chaque étape de la méthode correspond à un module (tableau~\ref{tab:modules}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Modules du projet}\label{tab:modules}
+\begin{tabularx}{\linewidth}{@{}P{4.2cm}L@{}}
+\toprule
+\textbf{Module} & \textbf{Rôle}\\
+\midrule
+\code{config.py} & Tous les réglages, réunis au même endroit\\
+\code{donnees.py} & Lecture de PKLot et séparation par journée\\
+\code{decoupage.py} & Masques fixes, détection des déplacements, redressement\\
+\code{pretraitement.py} & Niveaux de gris, taille commune, contraste\\
+\code{lbp.py}, \code{hog.py} & Descripteurs de texture et de forme\\
+\code{caracteristiques.py} & Vecteur LBP + HOG\\
+\code{modele.py} & Entraînement, sauvegarde et chargement du SVM\\
+\code{reconnaissance.py} & Décision et annotation d'une image ou d'une vidéo\\
+\code{evaluation.py} & Mesures et difficultés simulées\\
+\code{main.py} & Ligne de commande\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Extraits du code}
+Le calcul des codes LBP traite la vignette entière à chaque voisin, sans boucle sur les pixels. Les opérations sont confiées à NumPy, ce qui rend le calcul rapide malgré l'emploi de Python.
+
+\begin{lstlisting}[caption={Calcul des codes LBP (\texttt{lbp.py})}]
 codes = np.zeros(centre.shape, dtype=np.uint8)
 for i, (dy, dx) in enumerate(VOISINS):
     voisin = gris[1 + dy : hauteur - 1 + dy, 1 + dx : largeur - 1 + dx]
     codes |= (voisin >= centre).astype(np.uint8) << i
 \end{lstlisting}
-La même fonction calcule les caractéristiques pendant l'apprentissage et pendant la reconnaissance. Les deux calculs sont donc toujours identiques :
-\begin{lstlisting}
+
+L'apprentissage, l'évaluation et la reconnaissance passent tous par la même fonction pour calculer les caractéristiques. Il est donc impossible que le modèle soit entraîné avec un calcul et utilisé avec un autre.
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Passage unique des vignettes aux vecteurs (\texttt{caracteristiques.py})}]
 def extraire_caracteristiques(gris):
     return np.concatenate([lbp.extraire_lbp(gris), hog.extraire_hog(gris)])
+
+def vectoriser(vignettes):
+    X = np.empty((len(vignettes), LONGUEUR), dtype=np.float32)
+    for ligne, vignette in zip(X, vignettes):
+        ligne[:] = extraire_caracteristiques(pretraiter(vignette))
+    return X
 \end{lstlisting}
-L'entraînement tient en deux lignes :
-\begin{lstlisting}
+\end{minipage}
+
+L'entraînement réunit la mise à l'échelle et le SVM dans un seul objet. Ils sont ainsi sauvegardés et rechargés ensemble.
+
+\begin{lstlisting}[caption={Entraînement du modèle (\texttt{modele.py})}]
 svm = LinearSVC(C=C, max_iter=max_iter, dual="auto", random_state=0)
 return make_pipeline(StandardScaler(), svm).fit(X, y)
 \end{lstlisting}
 
-\subsection{Utilisation}
-\begin{lstlisting}[language=bash]
+\section{Utilisation}
+Quatre commandes couvrent tout le projet, dans l'ordre d'utilisation :
+
+\begin{lstlisting}[language=bash,caption={Les quatre commandes du projet}]
 python main.py masques                             # masques fixes
 python main.py entrainer                           # apprentissage du SVM
 python main.py evaluer                             # mesures sur le test
-python main.py predire photo.jpg --camera UFPR05   # image ou film
+python main.py predire photo.jpg --camera UFPR05   # image ou video
 \end{lstlisting}
 
-\subsection{Qualité du code}
-119 tests unitaires vérifient les modules sans avoir besoin de PKLot. La graine aléatoire est fixée : relancer les commandes redonne les mêmes chiffres.
+La commande \code{predire} dessine le contour de chaque place et écrit son état : en vert pour une place libre, en rouge pour une place occupée. Une vidéo est traitée image par image, avec les mêmes masques. L'annexe~\ref{an:lancement} détaille l'installation.
 
-\subsection{Présentation interactive}
-Une page HTML autonome explique les 14 étapes du projet avec des scènes 3D animées.
-\begin{figure}[H]\centering\includegraphics[width=.78\textwidth]{images/presentation_spirale.png}\caption{Présentation interactive du projet (\texttt{docs/index.html})}\end{figure}
+\section{Vérification du programme}
+Le projet compte 119 tests unitaires, qui passent tous. Ils fonctionnent sans la base PKLot, à l'aide de petites données fabriquées pour l'occasion (tableau~\ref{tab:tests}). La plus grande part concerne le découpage et la lecture des données, car une erreur à ce niveau ne provoque aucun message et dégrade les résultats sans bruit.
 
-\section{Résultats}\label{resultats}
-\subsection{Mesures utilisées}
-La classe positive est \og{}occupée\fg{}. VP et VN comptent les bonnes réponses. FP compte les places libres dites occupées, FN les places occupées dites libres.
-\[ \text{Accuracy}=\frac{VP+VN}{\text{total}}\quad \text{Precision}=\frac{VP}{VP+FP}\quad \text{Recall}=\frac{VP}{VP+FN}\quad F1=\frac{2\,VP}{2\,VP+FP+FN} \]
+\begin{table}[!htbp]
+\centering\small
+\caption{Répartition des 119 tests unitaires}\label{tab:tests}
+\begin{tabular}{@{}lr@{\hspace{1.5cm}}lr@{}}
+\toprule
+\textbf{Partie testée} & \textbf{Tests} & \textbf{Partie testée} & \textbf{Tests}\\
+\midrule
+Découpage & 37 & Prétraitement & 6\\
+Données & 23 & Ligne de commande & 6\\
+Reconnaissance & 13 & LBP & 5\\
+Modèle & 10 & HOG & 5\\
+Évaluation & 7 & Caractéristiques & 4\\
+ & & Réglages & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\subsection{Choix du réglage C}
-Nous avons essayé sept valeurs de $C$, de $10^{-5}$ à 1, et gardé la meilleure sur la \textbf{validation} : $C=0{,}0003$. Avec $C=1$, la valeur par défaut, le modèle s'adapte sans doute trop aux exemples d'apprentissage : l'accuracy de test est de 98,1\pc{} au lieu de 99,2\pc.
-\begin{figure}[H]\centering\includegraphics[width=\textwidth]{images/reglages.png}
-\caption{À gauche, effet de $C$ : la valeur retenue est cerclée. À droite, effet du nombre de photos d'apprentissage, avec $C=0{,}0003$. Mesures sur la validation.}\label{fig:reglages}\end{figure}
-La courbe de droite progresse vite jusqu'à 100 photos, puis lentement : passer de 400 à 1\,000 photos ajoute moins de 0,2 point. Utiliser toute la base apporterait sans doute un gain faible.
+La graine aléatoire est fixée à 0 pour le tirage des journées, celui des photos et l'entraînement, ce qui rend l'expérience reproductible.
 
-\subsection{Résultats principaux}
-\begin{table}[H]\centering\caption{Mesures du modèle final}\begin{tabular}{lrr}\toprule\tete\textbf{Mesure}&\textbf{Validation}&\textbf{Test}\\\midrule Accuracy&98,8\pc&\textbf{99,2\pc}\\Precision&98,9\pc&\textbf{99,7\pc}\\Recall&98,7\pc&\textbf{98,6\pc}\\F1-score&98,8\pc&\textbf{99,1\pc}\\\bottomrule\end{tabular}\end{table}
-\begin{table}[H]\centering\caption{Matrice de confusion sur le test (31\,444 places)}\begin{tabular}{lrr}\toprule\tete&\textbf{Prédite libre}&\textbf{Prédite occupée}\\\midrule Réellement libre&16\,769&50\\Réellement occupée&202&14\,423\\\bottomrule\end{tabular}\end{table}
-Le système se trompe sur 252 places. Sur 359 des 500 photos de test, il ne fait aucune erreur. L'erreur la plus fréquente est d'annoncer libre une place occupée (202 cas). C'est aussi la plus gênante, car elle envoie un conducteur vers une place déjà prise.
-\begin{figure}[H]\centering\includegraphics[width=.86\textwidth]{images/parking_annote.jpg}
-\caption{Résultat sur une photo de test (UFPR05, 12 avril 2013) : une erreur sur 40 places. Photo PKLot, CC BY 4.0.}\end{figure}
+\section{Présentation interactive}
+Une page HTML autonome accompagne le programme. Elle explique les 14 étapes du projet avec des scènes animées en trois dimensions (figure~\ref{fig:spirale}) et s'ouvre dans un navigateur, sans installation.
 
-\subsection{LBP, HOG ou les deux ?}
-\begin{table}[H]\centering\caption{Comparaison des descripteurs sur le test. Pour chacun, $C$ est choisi sur la validation.}\begin{tabular}{lrrrrr}\toprule\tete\textbf{Descripteur}&\textbf{Valeurs}&\textbf{C}&\textbf{Accuracy}&\textbf{F1}&\textbf{Erreurs}\\\midrule LBP seul&256&0,0001&94,7\pc&94,2\pc&1\,681\\HOG seul&1\,764&0,0003&98,9\pc&98,8\pc&352\\\textbf{LBP + HOG}&2\,020&0,0003&\textbf{99,2\pc}&\textbf{99,1\pc}&\textbf{252}\\\bottomrule\end{tabular}\end{table}
-La forme (HOG) porte l'essentiel de l'information. La texture (LBP) seule est moins fiable, mais elle complète HOG : la combinaison fait 100 erreurs de moins que HOG seul, soit 28\pc{} de moins.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/presentation_spirale.png}
+\caption{Présentation interactive du projet (\texttt{docs/index.html})}\label{fig:spirale}
+\end{figure}
 
-\subsection{Résultats par caméra et par météo}
-\begin{table}[H]\centering\caption{Détail sur le test}\label{tab:detail}\begin{tabular}{lrrrrr}\toprule\tete&\textbf{Photos}&\textbf{Places}&\textbf{Accuracy}&\textbf{FP}&\textbf{FN}\\\midrule PUCPR&236&21\,716&99,6\pc&0&94\\UFPR04&68&1\,903&98,8\pc&20&3\\UFPR05&196&7\,825&98,3\pc&30&105\\\midrule Nuageux&103&8\,211&99,8\pc&4&11\\Pluvieux&92&7\,590&99,6\pc&2&29\\Ensoleillé&305&15\,643&98,7\pc&44&162\\\bottomrule\end{tabular}\end{table}
-Le temps ensoleillé donne le plus d'erreurs. Le soleil crée des ombres nettes, alors qu'un ciel couvert éclaire de façon uniforme. Les photos de test d'UFPR04 ne contiennent que 32 places occupées : ses chiffres sont à lire avec prudence.
+\chapter{Résultats}\label{ch:res}
 
-\subsection{Analyse des erreurs}
-\begin{figure}[H]\centering\includegraphics[width=\textwidth]{images/erreurs.png}
-\caption{Erreurs du test, tirées au hasard : six FP en haut, six FN en bas. Un score positif signifie \og{}occupée\fg{}.}\label{fig:erreurs}\end{figure}
-En regardant ces vignettes, on repère plusieurs causes :
-\begin{itemize}[nosep]
-\item \textbf{Ombres d'arbres} sur une place vide : leurs taches claires et sombres créent de faux contours.
-\item \textbf{Voitures mal cadrées ou coupées} : la vignette ne montre qu'un morceau de voiture.
-\item \textbf{Voitures sombres dans l'ombre} : leurs contours se voient à peine.
+Toutes les mesures de ce chapitre portent, sauf indication contraire, sur les 31\,444 places de l'ensemble de test, photographiées pendant 20 journées absentes de l'apprentissage.
+
+\section{Mesures utilisées}
+La classe positive est «~occupée~». VP et VN comptent les bonnes réponses. FP compte les places libres annoncées occupées, et FN les places occupées annoncées libres.
+\begin{align*}
+\text{Accuracy}&=\frac{VP+VN}{VP+VN+FP+FN} & \text{Precision}&=\frac{VP}{VP+FP}\\[4pt]
+\text{Recall}&=\frac{VP}{VP+FN} & F1&=\frac{2\,VP}{2\,VP+FP+FN}
+\end{align*}
+
+\section{Résultats principaux}
+Le tableau~\ref{tab:mesures} donne les mesures du modèle final. Les résultats de test sont proches de ceux de la validation : le choix du réglage $C$ n'a donc pas produit un modèle adapté à la seule validation.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Mesures du modèle final}\label{tab:mesures}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Mesure} & \textbf{Validation} & \textbf{Test}\\
+\midrule
+Accuracy & 98,8\pc & \textbf{99,2\pc}\\
+Precision & 98,9\pc & \textbf{99,7\pc}\\
+Recall & 98,7\pc & \textbf{98,6\pc}\\
+F1-score & 98,8\pc & \textbf{99,1\pc}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Matrice de confusion sur le test}\label{tab:confusion}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & \textbf{Prédite libre} & \textbf{Prédite occupée} & \textbf{Total}\\
+\midrule
+Réellement libre & 16\,769 & 50 & 16\,819\\
+Réellement occupée & 202 & 14\,423 & 14\,625\\
+\midrule
+Total & 16\,971 & 14\,473 & 31\,444\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le système se trompe sur 252 places. Sur 359 des 500 photos, il ne fait aucune erreur. La matrice de confusion (tableau~\ref{tab:confusion}) montre un déséquilibre : annoncer libre une place occupée arrive quatre fois plus souvent que l'inverse. C'est aussi l'erreur la plus gênante, car elle envoie un conducteur vers une place déjà prise. Déplacer légèrement le seuil de décision permettrait de la réduire, au prix de quelques places libres ignorées.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/parking_annote.jpg}
+\caption[Résultat sur une photo de test]{Résultat sur une photo de test (UFPR05, 12 avril 2013) : une erreur sur 40 places. Photo PKLot, licence CC BY 4.0, annotations ajoutées par notre programme.}\label{fig:annote}
+\end{figure}
+
+\section{LBP, HOG ou les deux ?}\label{sec:descripteurs}
+Pour mesurer l'apport de chaque descripteur, nous avons entraîné trois modèles sur les mêmes données. Le réglage $C$ de chacun est choisi séparément sur la validation, afin que la comparaison soit équitable.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Comparaison des descripteurs sur le test}\label{tab:descripteurs}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Descripteur} & \textbf{Valeurs} & \textbf{C} & \textbf{Accuracy} & \textbf{F1} & \textbf{Erreurs}\\
+\midrule
+LBP seul & 256 & 0,0001 & 94,7\pc & 94,2\pc & 1\,681\\
+HOG seul & 1\,764 & 0,0003 & 98,9\pc & 98,8\pc & 352\\
+\textbf{LBP + HOG} & 2\,020 & 0,0003 & \textbf{99,2\pc} & \textbf{99,1\pc} & \textbf{252}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/descripteurs.pdf}
+\caption{Nombre d'erreurs selon le descripteur utilisé}\label{fig:descripteurs}
+\end{figure}
+
+La forme porte l'essentiel de l'information : HOG seul fait près de cinq fois moins d'erreurs que LBP seul (figure~\ref{fig:descripteurs}). Mais LBP n'est pas inutile pour autant. Ajouté à HOG, il évite 100 erreurs supplémentaires, soit une baisse de 28\pc. Les deux descripteurs ne se trompent donc pas toujours sur les mêmes places.
+
+\section{Résultats par caméra et par météo}
+Une moyenne peut cacher de fortes différences. Le tableau~\ref{tab:detail} détaille les résultats, et la figure~\ref{fig:groupes} compare les taux d'erreur.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Résultats de test par caméra et par météo}\label{tab:detail}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & \textbf{Photos} & \textbf{Places} & \textbf{Accuracy} & \textbf{FP} & \textbf{FN}\\
+\midrule
+PUCPR & 236 & 21\,716 & 99,6\pc & 0 & 94\\
+UFPR04 & 68 & 1\,903 & 98,8\pc & 20 & 3\\
+UFPR05 & 196 & 7\,825 & 98,3\pc & 30 & 105\\
+\midrule
+Nuageux & 103 & 8\,211 & 99,8\pc & 4 & 11\\
+Pluvieux & 92 & 7\,590 & 99,6\pc & 2 & 29\\
+Ensoleillé & 305 & 15\,643 & 98,7\pc & 44 & 162\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/erreurs_groupes.pdf}
+\caption{Taux d'erreur sur le test, par caméra et par météo}\label{fig:groupes}
+\end{figure}
+
+\paragraph{Le soleil est plus gênant que la pluie.} Ce résultat peut surprendre. Il s'explique sans doute par les ombres : le soleil en crée de très nettes, dont les bords ressemblent à des contours, alors qu'un ciel couvert éclaire de façon uniforme. La comparaison reste indicative, car les trois caméras ne sont pas représentées de la même façon dans chaque type de temps.
+
+\paragraph{Les chiffres d'UFPR04 demandent de la prudence.} Ses photos de test ne contiennent que 32 places occupées sur 1\,903. Le système en retrouve 29, mais il annonce aussi 20 places occupées à tort. Lorsqu'il répond «~occupée~» sur cette caméra, il a donc raison 29 fois sur 49 seulement. L'accuracy de 98,8\pc{} ne le montre pas, car elle est portée par les nombreuses places libres.
+
+\paragraph{PUCPR pèse lourd dans la moyenne.} Cette caméra fournit 69\pc{} des places de test et obtient le meilleur score. Le résultat global lui doit donc beaucoup.
+
+\section{Analyse des erreurs}
+Nous avons tiré au hasard douze erreurs du test pour les regarder une à une (figure~\ref{fig:erreurs}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/erreurs.png}
+\caption[Douze erreurs du test tirées au hasard]{Douze erreurs du test tirées au hasard : six places libres dites occupées, en haut, et six places occupées dites libres, en bas. Un score positif signifie «~occupée~».}\label{fig:erreurs}
+\end{figure}
+
+Trois causes reviennent :
+\begin{itemize}
+\item des \textbf{ombres d'arbres} sur une place vide, dont les taches claires et sombres créent de faux contours ;
+\item des \textbf{voitures mal cadrées ou coupées}, lorsque la vignette ne montre qu'un morceau du véhicule ;
+\item des \textbf{voitures sombres dans l'ombre}, dont les contours se distinguent à peine.
 \end{itemize}
-Dans 71\pc{} des erreurs, le score est entre $-0{,}5$ et $0{,}5$ : le modèle était peu sûr de lui.
 
-\subsection{Difficultés simulées}
-Nous avons modifié toutes les vignettes de test et compté les décisions qui changent.
-\begin{figure}[H]\centering\includegraphics[width=.82\textwidth]{images/difficultes.png}\caption{Les trois difficultés simulées}\end{figure}
-\begin{table}[H]\centering\caption{Sensibilité aux difficultés simulées}\begin{tabular}{lp{6.6cm}r}\toprule\tete\textbf{Difficulté}&\textbf{Simulation}&\textbf{Décisions modifiées}\\\midrule Mauvais cadrage&Décalage de 30\pc{} de la largeur&15,6\pc\\Nuit&Luminosité réduite à 35\pc&4,0\pc\\Ombre partielle&Moitié gauche réduite à 40\pc&1,1\pc\\\bottomrule\end{tabular}\end{table}
-Le cadrage est de loin le point le plus sensible, ce qui confirme l'importance des masques.
+Le score apporte ici une information utile. Dans 71\pc{} des erreurs, il est compris entre $-0{,}5$ et $0{,}5$ : le modèle était peu sûr de lui. Une application pourrait signaler ces places comme incertaines au lieu de trancher.
 
-\subsection{Test sur une caméra inconnue}
-Pour ce test, nous avons retiré une caméra de l'apprentissage, puis mesuré le modèle sur ses seules photos de test.
-\begin{table}[H]\centering\caption{Accuracy selon que la caméra testée a servi ou non à l'apprentissage}\begin{tabular}{lrrr}\toprule\tete\textbf{Caméra testée}&\textbf{Connue}&\textbf{Inconnue}&\textbf{Perte}\\\midrule PUCPR&99,6\pc&93,5\pc&6,1 points\\UFPR05&98,3\pc&88,6\pc&9,7 points\\UFPR04&98,8\pc&51,6\pc&47,2 points\\\bottomrule\end{tabular}\end{table}
-La baisse est nette. Pour UFPR04, presque la moitié des places libres sont dites occupées. Cette caméra a pourtant peu d'erreurs quand elle fait partie de l'apprentissage. Le modèle apprend donc en partie l'aspect de chaque vue, et pas seulement ce qu'est une voiture.
+\section{Rapidité}
+Le modèle sauvegardé pèse 66~Ko. Sur un processeur Intel Xeon à 2,1~GHz, sans carte graphique, classer toutes les places d'une photo déjà chargée prend environ 22~ms pour les 100 places de PUCPR et 9~ms pour les 40 places d'UFPR05. Le besoin BNF2, fixé à une seconde, est largement satisfait.
 
-\subsection{Rapidité}
-Le modèle sauvegardé pèse 66~Ko. Classer toutes les places d'une photo déjà chargée prend environ 22~ms pour les 100 places de PUCPR et 9~ms pour les 40 places d'UFPR05, sur un processeur Intel Xeon à 2,1~GHz, sans carte graphique.
+\chapter{Robustesse, limites et discussion}\label{ch:rob}
 
-\section{Discussion}\label{discussion}
-\subsection{Comparaison avec la littérature}
-Notre accuracy de 99,2\pc{} est du même ordre que celle des auteurs de PKLot sur un même parking (plus de 99\pc)~\cite{pklot}. Les deux chiffres ne sont pas directement comparables : nous utilisons une partie de la base, et une répartition différente des journées. Le constat est aussi le même que le leur sur une vue inconnue : les performances baissent.
+Un bon score sur le test montre que le système fonctionne dans des conditions proches de celles de l'apprentissage. Ce chapitre examine ce qui se passe quand on s'en éloigne.
 
-\subsection{Limites}
-\begin{itemize}[nosep]
-\item \textbf{Une caméra, un apprentissage.} Le système doit être entraîné avec des photos de la caméra où il sera installé.
-\item \textbf{Masques à refaire si la caméra bouge.} Le programme le détecte seulement quand des annotations sont disponibles.
-\item \textbf{Nuit réelle non testée.} Les photos de PKLot sont prises en journée. Nos simulations ne remplacent pas de vraies images.
+\section{Difficultés simulées}
+PKLot ne contient pas de photos de nuit, et les masques y sont bien placés. Pour estimer la sensibilité du système, nous avons modifié toutes les vignettes de test (figure~\ref{fig:difficultes}), puis compté les décisions qui changent.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/difficultes.png}
+\caption{Les trois difficultés simulées}\label{fig:difficultes}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Part des décisions modifiées par chaque difficulté simulée}\label{tab:difficultes}
+\begin{tabular}{@{}lP{6cm}rr@{}}
+\toprule
+\textbf{Difficulté} & \textbf{Simulation} & \textbf{Validation} & \textbf{Test}\\
+\midrule
+Mauvais cadrage & Décalage de 30\pc{} de la largeur & 18,4\pc & 15,6\pc\\
+Nuit & Luminosité réduite à 35\pc & 4,8\pc & 4,0\pc\\
+Ombre partielle & Moitié gauche réduite à 40\pc & 1,1\pc & 1,1\pc\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le mauvais cadrage est de loin le plus gênant (tableau~\ref{tab:difficultes}), ce qui est cohérent avec le fonctionnement de HOG : lorsque l'image glisse, les contours changent de cellule. Ce résultat confirme l'importance des masques et du contrôle de la position de la caméra.
+
+L'effet de la nuit simulée est faible, car l'étirement du contraste compense en grande partie une baisse uniforme de la lumière. Une vraie nuit serait plus difficile : bruit du capteur, phares, éclairage par endroits. Cette simulation ne permet donc pas de conclure que le système fonctionne la nuit.
+
+\section{Test sur une caméra inconnue}
+Le test le plus sévère consiste à retirer complètement une caméra de l'apprentissage, puis à mesurer le modèle sur les seules photos de test de cette caméra. La figure~\ref{fig:inconnue} compare le résultat à celui du modèle normal.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/camera_inconnue.pdf}
+\caption[Accuracy sur une caméra connue ou inconnue]{Accuracy sur les photos de test de chaque caméra, selon que cette caméra a servi ou non à l'apprentissage}\label{fig:inconnue}
+\end{figure}
+
+La baisse est de 6,1 points pour PUCPR, de 9,7 points pour UFPR05 et de 47,2 points pour UFPR04. Dans ce dernier cas, près de la moitié des places libres sont annoncées occupées. Répondre toujours «~libre~» aurait donné 98,3\pc{} sur cette caméra, presque vide dans le test.
+
+La même caméra pose pourtant peu de problèmes quand elle fait partie de l'apprentissage. Le modèle n'apprend donc pas seulement ce qu'est une voiture : il apprend aussi, en partie, l'aspect de chaque vue. En pratique, installer le système sur un nouveau parking demande d'annoter quelques photos de ce parking et de réentraîner le modèle.
+
+\section{Comparaison avec la littérature}
+Notre accuracy de 99,2\pc{} est du même ordre que celle des auteurs de PKLot sur une vue connue, supérieure à 99\pc~\cite{pklot}. Les deux valeurs ne sont pas directement comparables, car nous utilisons une partie de la base et une autre répartition des journées. Le constat sur les vues inconnues est également le même : les performances baissent nettement. Cette difficulté n'est donc pas propre à notre réalisation.
+
+\section{Limites}
+\begin{itemize}
+\item \textbf{Un apprentissage par caméra.} Le système n'est fiable que sur les vues qu'il a apprises.
+\item \textbf{Des masques à refaire si la caméra bouge.} Le programme ne détecte le déplacement que si des annotations sont disponibles.
+\item \textbf{Pas de vraie nuit.} Les photos de PKLot sont prises de jour, et une simulation ne remplace pas une vraie image.
 \item \textbf{Une partie de la base.} Nous avons utilisé 1\,750 photos sur 12\,416.
-\item \textbf{Une seule répartition des journées.} Une autre graine donnerait des chiffres un peu différents.
+\item \textbf{Un seul tirage des journées.} Une autre graine donnerait des chiffres un peu différents. Nous n'avons pas mesuré cette variation : un écart de quelques dixièmes de point est donc à interpréter avec prudence.
+\item \textbf{Des décisions isolées.} Sur une vidéo, chaque image est traitée séparément, sans tenir compte des précédentes.
 \end{itemize}
 
-\subsection{Améliorations possibles}
-\begin{itemize}[nosep]
-\item Ajouter des exemples difficiles : ombres, voitures mal garées, vraies photos de nuit.
-\item Décaler légèrement les vignettes d'apprentissage pour mieux supporter un mauvais cadrage.
-\item Sur une vidéo, garder l'état majoritaire de plusieurs images successives.
-\item Signaler les places au score proche de zéro, où se trouvent la plupart des erreurs.
-\item Répéter l'évaluation avec plusieurs répartitions des journées.
+\horschapitre{Conclusion et perspectives}
+
+Ce projet a permis de construire un système complet, qui part de la photo d'un parking et donne l'état de chacune de ses places. Une chaîne simple, composée de masques fixes, de LBP, de HOG et d'un SVM linéaire, atteint 99,2\pc{} d'accuracy et 99,1\pc{} de F1-score sur 31\,444 places photographiées pendant des journées jamais vues. Le modèle pèse 66~Ko, fonctionne sans carte graphique et traite une photo en quelques centièmes de seconde.
+
+Les comparaisons ont montré que HOG porte l'essentiel de l'information et que LBP réduit encore les erreurs de 28\pc. Elles ont aussi montré l'influence du réglage $C$, dont la valeur par défaut aurait fait perdre plus d'un point.
+
+Sur le plan de la méthode, nous retenons surtout qu'un bon score ne suffit pas. Il a fallu séparer les données par journée, repérer une caméra déplacée, puis chercher volontairement les cas d'échec. Sans le test sur une caméra inconnue, nous aurions pu croire le système prêt pour n'importe quel parking, alors que son accuracy peut y descendre à 51,6\pc.
+
+Plusieurs prolongements sont envisageables :
+\begin{itemize}
+\item décaler légèrement les vignettes d'apprentissage, pour mieux supporter un cadrage imparfait ;
+\item ajouter des exemples difficiles : ombres d'arbres, voitures mal garées, vraies photos de nuit ;
+\item sur une vidéo, retenir l'état majoritaire de plusieurs images successives ;
+\item signaler comme incertaines les places dont le score est proche de zéro ;
+\item répéter l'évaluation avec plusieurs tirages des journées, pour mesurer la variation des résultats ;
+\item comparer cette chaîne à un petit réseau convolutif, en particulier sur une caméra inconnue.
 \end{itemize}
 
-\section{Conclusion}
-Nous avons réalisé un système complet, de la photo du parking à l'état de chaque place. Une chaîne simple, composée de masques fixes, de LBP, de HOG et d'un SVM linéaire, atteint 99,2\pc{} d'accuracy sur 31\,444 places photographiées des journées jamais vues. Le modèle est léger et rapide, et chaque étape peut s'expliquer.
-
-Ce travail nous a surtout appris qu'un bon score ne suffit pas. Il a fallu séparer les données par journée, repérer une caméra déplacée et choisir le réglage sur la validation. Il a aussi fallu chercher où le système échoue : sur une caméra inconnue, l'accuracy peut tomber à 51,6\pc. C'est la première limite à traiter avant un déploiement sur un nouveau parking.
-
+\renewcommand{\bibname}{Références}
 \begin{thebibliography}{9}
-\bibitem{pklot} P. Almeida, L. S. Oliveira, E. Silva Jr, A. Britto Jr, A. Koerich. \emph{PKLot -- A robust dataset for parking lot classification}. Expert Systems with Applications, 42(11), 4937--4949, 2015.
-\bibitem{revue} P. R. L. de Almeida, J. H. Alves, R. S. Parpinelli, J. P. Barddal. \emph{A Systematic Review on Computer Vision-Based Parking Lot Management Applied on Public Datasets}. Expert Systems with Applications, 2022. arXiv:2203.06463.
-\bibitem{lbp} T. Ojala, M. Pietikäinen, T. Mäenpää. \emph{Multiresolution gray-scale and rotation invariant texture classification with local binary patterns}. IEEE TPAMI, 24(7), 971--987, 2002.
-\bibitem{hog} N. Dalal, B. Triggs. \emph{Histograms of oriented gradients for human detection}. CVPR, 2005.
-\bibitem{svm} C. Cortes, V. Vapnik. \emph{Support-vector networks}. Machine Learning, 20, 273--297, 1995.
-\bibitem{masmoudi} I. Masmoudi, A. Wali, A. Jamoussi, A. M. Alimi. \emph{Vision based System for Vacant Parking Lot Detection: VPLD}. 2014.
+\addcontentsline{toc}{chapter}{Références}
+\bibitem{pklot} P.~R.~L. de Almeida, L.~S. Oliveira, A.~S. Britto Jr, E.~J. Silva Jr, A.~L. Koerich. \emph{PKLot -- A robust dataset for parking lot classification}. Expert Systems with Applications, 42(11), p.~4937--4949, 2015.
+\bibitem{revue} P.~R.~L. de Almeida, J.~H. Alves, R.~S. Parpinelli, J.~P. Barddal. \emph{A Systematic Review on Computer Vision-Based Parking Lot Management Applied on Public Datasets}. Expert Systems with Applications, 2022. \url{https://arxiv.org/abs/2203.06463}
+\bibitem{masmoudi} I. Masmoudi, A. Wali, A. Jamoussi, A.~M. Alimi. \emph{Vision based System for Vacant Parking Lot Detection: VPLD}. International Conference on Computer Vision Theory and Applications (VISAPP), p.~526--533, 2014.
+\bibitem{lbp} T. Ojala, M. Pietikäinen, T. Mäenpää. \emph{Multiresolution gray-scale and rotation invariant texture classification with local binary patterns}. IEEE Transactions on Pattern Analysis and Machine Intelligence, 24(7), p.~971--987, 2002.
+\bibitem{hog} N. Dalal, B. Triggs. \emph{Histograms of oriented gradients for human detection}. IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2005.
+\bibitem{svm} C. Cortes, V. Vapnik. \emph{Support-vector networks}. Machine Learning, 20, p.~273--297, 1995.
+\bibitem{sklearn} Scikit-Learn. \emph{LinearSVC}, documentation officielle. \url{https://scikit-learn.org/stable/modules/generated/sklearn.svm.LinearSVC.html}
 \end{thebibliography}
 
 \appendix
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{vert}}{\large\MakeUppercase{Annexe}~\thechapter}{4pt}{\huge}
+\chapter{Installation et lancement}\label{an:lancement}
+Le code source, la présentation interactive et ce rapport sont disponibles dans le dépôt du projet :\\ \url{https://github.com/Houqqa-fatimazahra/parking-space-occupancy}.
+
+Python 3.10 ou plus récent est nécessaire.
+
+\begin{lstlisting}[language=bash]
+python -m venv .venv
+.venv\Scripts\activate             # Windows
+source .venv/bin/activate          # Linux et macOS
+pip install -r requirements.txt
+python -m pytest                   # 119 tests, sans PKLot
+\end{lstlisting}
+
+La base PKLot (4,6~Go) n'est pas dans le dépôt. Il faut télécharger la version originale, dans laquelle chaque photo est accompagnée d'un fichier \code{.xml}, puis l'extraire dans \code{donnees/PKLot}. Les commandes \code{masques}, \code{entrainer}, \code{evaluer} et \code{predire} se lancent ensuite dans cet ordre.
+
+\chapter{Réglages et organisation du dépôt}
 \section{Réglages du projet}
-\begin{table}[H]\centering\caption{Valeurs de \texttt{parking/config.py}}\begin{tabular}{ll}\toprule\tete\textbf{Réglage}&\textbf{Valeur}\\\midrule Séparation&Par journée, graine 0\\Part de validation / de test&15\pc{} / 20\pc{} des journées\\Photos par ensemble&1\,000 / 250 / 500 au maximum\\Tolérance des masques&5 pixels\\Taille des vignettes&$64\times64$ pixels\\HOG&cellules $8\times8$, blocs $16\times16$, décalage 8, 9 directions\\SVM&$C=0{,}0003$, 10\,000 itérations au maximum\\\bottomrule\end{tabular}\end{table}
-\section{Code source}
-Le code est disponible sur GitHub :\\\url{https://github.com/Houqqa-fatimazahra/parking-space-occupancy}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{5cm}L@{}}
+\toprule
+\textbf{Réglage} (\code{config.py}) & \textbf{Valeur}\\
+\midrule
+Séparation des données & Par journée, graine 0\\
+Part de validation et de test & 15\pc{} et 20\pc{} des journées\\
+Nombre maximal de photos & 1\,000 / 250 / 500 (apprentissage / validation / test)\\
+Tolérance des masques & 5 pixels\\
+Taille des vignettes & $64\times64$ pixels\\
+HOG & Cellules $8\times8$, blocs $16\times16$, décalage de 8 pixels, 9 directions\\
+SVM & $C=0{,}0003$, 10\,000 itérations au maximum\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Organisation du dépôt}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{Élément} & \textbf{Contenu}\\
+\midrule
+\code{main.py} & Ligne de commande\\
+\code{parking/} & La chaîne de traitement, un module par étape\\
+\code{masques/} & Masques fixes, un fichier JSON par position de caméra\\
+\code{resultats/} & Mesures obtenues sur la validation et le test\\
+\code{tests/} & Un fichier de tests par module\\
+\code{docs/} & Présentation interactive et captures d'écran\\
+\code{rapport/} & Ce rapport, en PDF et en LaTeX\\
+\bottomrule
+\end{tabularx}
+\end{center}
 \end{document}
