@@ -240,7 +240,7 @@ images, y = charger_vignettes(DOSSIER)
 print("Libres :", np.sum(y == 0), "| Occupées :", np.sum(y == 1))`,
   alternatives: [["Filmer son propre parking", "Images parfaitement adaptées au lieu, mais il faut tout étiqueter à la main."], ["Créer des images de synthèse", "Étiquettes gratuites, mais le rendu reste éloigné des vraies photos."]],
   choix: `<p><b>Pourquoi PKLot ?</b> C'est la base suggérée pour ce sujet, et elle est consacrée précisément aux places de parking : l'effort peut se concentrer sur le reste du pipeline.</p>`,
-  resultat: { texte: "Un ensemble de vignettes associées à leur étiquette.", champs: [["Photos utilisées","656, sur 746 disponibles"], ["Places étiquetées","35 957"], ["Résolution des images","1280 × 720"], ["Licence","CC BY 4.0"]] }
+  resultat: { texte: "Un ensemble de vignettes associées à leur étiquette.", champs: [["Photos utilisées","1 750, sur 12 416 annotées"], ["Places étiquetées","100 651"], ["Résolution des images","1280 × 720"], ["Licence","CC BY 4.0"]] }
 },
 /* ---------------------------------------------------------------- 2 */
 {
@@ -442,12 +442,12 @@ X = np.array([extraire_caracteristiques(v) for v in vignettes])
 X_train, X_test, y_train, y_test, _, images_test = train_test_split(
     X, y, images, test_size=0.2, stratify=y, random_state=0)
 
-# C et max_iter : réglages du projet.
-modele = make_pipeline(StandardScaler(), LinearSVC(C=1.0, max_iter=10000))
+# C : meilleur réglage sur l'ensemble de validation.
+modele = make_pipeline(StandardScaler(), LinearSVC(C=0.0003, max_iter=10000))
 modele.fit(X_train, y_train)`,
   alternatives: [["SVM à noyau RBF", "Frontière courbe, plus souple, mais plus lente à entraîner et à utiliser."], ["K plus proches voisins", "Aucun entraînement, mais chaque décision demande de comparer la vignette à tous les exemples."], ["Forêt aléatoire", "Robuste, mais plus volumineuse et moins directe à interpréter."], ["Régression logistique", "Très proche, et fournit une probabilité. Elle ne cherche pas la marge la plus large."]],
   choix: `<p><b>Pourquoi un SVM linéaire ?</b> Le modèle est léger, à l'aise avec de longs vecteurs, et sa décision se résume à une somme pondérée : c'est ce qui permet une classification instantanée.</p>`,
-  resultat: { texte: "Un modèle entraîné, prêt à classer une vignette.", champs: [["Paramètres du SVM","C = 1"], ["Places d'apprentissage","22 865"], "Durée d'entraînement", "Versions des bibliothèques"] }
+  resultat: { texte: "Un modèle entraîné, prêt à classer une vignette.", champs: [["Paramètres du SVM","C = 0,0003"], ["Places d'apprentissage","54 913"], "Durée d'entraînement", "Versions des bibliothèques"] }
 },
 /* ---------------------------------------------------------------- 8 */
 {
@@ -576,7 +576,7 @@ print("Occupées annoncées libres  (FN) :", fn)
 print("Occupées bien reconnues    (VP) :", vp)`,
   alternatives: [["Matrice en pourcentages", "Plus facile à comparer quand une classe est plus fréquente que l'autre (<code>normalize=\"true\"</code>)."], ["Regarder les vignettes mal classées", "Ne donne pas de chiffre, mais aide à comprendre la cause des erreurs."]],
   choix: `<p><b>Pourquoi cette matrice ?</b> Avec deux classes, elle tient en quatre nombres, et toutes les mesures de l'étape suivante s'en déduisent.</p>`,
-  resultat: { texte: "Évaluation sur 9 215 places de test, prises des journées jamais vues pendant l'apprentissage : 133 erreurs.", champs: [["VP","4 194"], ["VN","4 888"], ["FP","33"], ["FN","100"]] }
+  resultat: { texte: "Évaluation sur 31 444 places de test, prises des journées jamais vues pendant l'apprentissage : 252 erreurs.", champs: [["VP","14 423"], ["VN","16 769"], ["FP","50"], ["FN","202"]] }
 },
 /* ---------------------------------------------------------------- 12 */
 {
@@ -602,7 +602,7 @@ for nom, valeur in mesures.items():
     print(nom, ":", round(valeur, 3))`,
   alternatives: [["Accuracy équilibrée", "Moyenne des réussites de chaque classe. Plus juste si une classe domine."], ["Courbe précision-rappel", "Montre l'effet du seuil de décision, au lieu d'un seul point de fonctionnement."], ["Validation croisée", "Répète l'évaluation sur plusieurs découpages pour mesurer la stabilité du résultat."]],
   choix: `<p><b>Pourquoi ces quatre mesures ?</b> Elles sont standard, comparables d'un projet à l'autre, et se complètent.</p>`,
-  resultat: { texte: "Mesures sur l'ensemble de test : 156 photos, 9 215 places.", champs: [["Accuracy","98,6 %"], ["Précision","99,2 %"], ["Rappel","97,7 %"], ["F1-score","98,4 %"]] }
+  resultat: { texte: "Mesures sur l'ensemble de test : 500 photos, 31 444 places.", champs: [["Accuracy","99,2 %"], ["Précision","99,7 %"], ["Rappel","98,6 %"], ["F1-score","99,1 %"]] }
 },
 /* ---------------------------------------------------------------- 13 */
 {
@@ -642,7 +642,7 @@ for nom, modifier in TESTS.items():
     print(nom, "| part de décisions modifiées :", np.mean(changements))`,
   alternatives: [["Évaluer sur de vraies images difficiles", "La meilleure méthode, si l'on dispose d'images de nuit ou de pluie étiquetées."], ["Demander l'avis d'un agent du parking", "Fait remonter des cas auxquels on n'avait pas pensé, sans mesure chiffrée."]],
   choix: `<p><b>Pourquoi des difficultés simulées ?</b> Elles se testent tout de suite, avec les images déjà disponibles, et montrent où porter l'effort.</p>`,
-  resultat: { texte: "Part des décisions de test qui changent quand on simule la difficulté.", champs: [["Mauvais cadrage","13,8 %"], ["Ombre partielle","5,7 %"], ["Nuit","5,3 %"], "Pluie"] }
+  resultat: { texte: "Part des décisions de test qui changent quand on simule la difficulté.", champs: [["Mauvais cadrage","15,6 %"], ["Nuit","4,0 %"], ["Ombre partielle","1,1 %"], "Pluie"] }
 },
 /* ---------------------------------------------------------------- 14 */
 {
@@ -1012,7 +1012,7 @@ const NP = "Non précisé";
 const SCENES = [
 /* 1 — Empilements d'images PKLot */
 { duree: 16, cam: [-.28, .5, 13.4],
-  textes: [[0, "Les photos de parking du dataset PKLot s'empilent : ce sont les exemples du projet."], [6, "De chaque photo, on tire des vignettes : une place par image."], [11, "Chaque vignette reçoit une étiquette, Libre ou Occupée. Le projet utilise 656 photos."]],
+  textes: [[0, "Les photos de parking du dataset PKLot s'empilent : ce sont les exemples du projet."], [6, "De chaque photo, on tire des vignettes : une place par image."], [11, "Chaque vignette reçoit une étiquette, Libre ou Occupée. Le projet utilise 1 750 photos."]],
   dessine(t, c) {
     plan(0, -2.02, 0, 13, 7, "#101D45", { l: 0 });
     const r = hasard(3);
@@ -1232,11 +1232,11 @@ const SCENES = [
 
 /* 11 — Matrice de confusion */
 { duree: 18, cam: [-.62, .66, 14],
-  textes: [[0, "On croise la vérité (lignes) et la prédiction (colonnes). Quatre cas sont possibles."], [3, "VN : la place est libre, et le système dit libre. Bonne réponse."], [6, "FP : la place est libre, mais le système la croit occupée. Erreur."], [9, "FN : la place est occupée, mais le système la croit libre. Erreur."], [12, "VP : la place est occupée, et le système dit occupée. Bonne réponse."], [15, "Sur 9 215 places de test : 9 082 bonnes réponses et 133 erreurs."]],
+  textes: [[0, "On croise la vérité (lignes) et la prédiction (colonnes). Quatre cas sont possibles."], [3, "VN : la place est libre, et le système dit libre. Bonne réponse."], [6, "FP : la place est libre, mais le système la croit occupée. Erreur."], [9, "FN : la place est occupée, mais le système la croit libre. Erreur."], [12, "VP : la place est occupée, et le système dit occupée. Bonne réponse."], [15, "Sur 31 444 places de test : 31 192 bonnes réponses et 252 erreurs."]],
   dessine(t, c) {
     plan(0, -1.62, 0, 6.6, 6.6, "#101D45", { l: 0 });
-    [["VN", 0, 0, 4888], ["FP", 0, 1, 33], ["FN", 1, 0, 100], ["VP", 1, 1, 4194]].forEach(([nom, l, co, val], i) => {
-      const k = rampe(t, 2.6 + i * 3, 3.8 + i * 3), x = co ? 1.55 : -1.55, z = l ? 1.55 : -1.55, h = .12 + k * (.12 + val / 4888 * 1.6), juste = l === co, actif = t > 3 + i * 3 && t < 6 + i * 3;
+    [["VN", 0, 0, 16769], ["FP", 0, 1, 50], ["FN", 1, 0, 202], ["VP", 1, 1, 14423]].forEach(([nom, l, co, val], i) => {
+      const k = rampe(t, 2.6 + i * 3, 3.8 + i * 3), x = co ? 1.55 : -1.55, z = l ? 1.55 : -1.55, h = .12 + k * (.12 + val / 16769 * 1.6), juste = l === co, actif = t > 3 + i * 3 && t < 6 + i * 3;
       R.boite(x, -1.6 + h / 2, z, 2.75, h, 2.75, juste ? c : "#475C96", { bord: actif ? CRAIE : null, ep: 3 });
       R.texte([x, -1.6 + h, z], nom, { taille: 27, c: juste ? "#0A1430" : CRAIE, dy: -14, a: k, fond: juste ? c : "#475C96" });
       R.texte([x, -1.6 + h, z], val.toLocaleString("fr-FR"), { taille: 16, dy: 16, a: k, fond: "#0A1430" });
@@ -1247,10 +1247,10 @@ const SCENES = [
 
 /* 12 — Barres de mesures */
 { duree: 17, cam: [-.25, .22, 13.5],
-  textes: [[0, "Quatre mesures résument la matrice de confusion. Elles sont calculées sur 9 215 places de test."], [3, "Accuracy : la part de toutes les réponses qui sont justes."], [6.5, "Précision : quand le système annonce « occupée », a-t-il raison ?"], [10, "Rappel : parmi les places vraiment occupées, combien sont trouvées ?"], [13.5, "F1 : un équilibre entre précision et rappel."]],
+  textes: [[0, "Quatre mesures résument la matrice de confusion. Elles sont calculées sur 31 444 places de test."], [3, "Accuracy : la part de toutes les réponses qui sont justes."], [6.5, "Précision : quand le système annonce « occupée », a-t-il raison ?"], [10, "Rappel : parmi les places vraiment occupées, combien sont trouvées ?"], [13.5, "F1 : un équilibre entre précision et rappel."]],
   dessine(t, c) {
     plan(0, -2.02, 0, 11, 3, "#101D45", { l: 0 });
-    [["Accuracy", "toutes les réponses", .986], ["Précision", "VP / (VP + FP)", .992], ["Rappel", "VP / (VP + FN)", .977], ["F1", "précision et rappel", .984]].forEach(([nom, f, val], i) => {
+    [["Accuracy", "toutes les réponses", .992], ["Précision", "VP / (VP + FP)", .997], ["Rappel", "VP / (VP + FN)", .986], ["F1", "précision et rappel", .991]].forEach(([nom, f, val], i) => {
       const x = -3.9 + i * 2.6, actif = t > 3 + i * 3.5 && t < 6.5 + i * 3.5;
       R.boite(x, 0, 0, 1.5, 4, 1.5, c, { a: actif ? .3 : .08, bord: c, ab: actif ? 1 : .55, ep: actif ? 2.5 : 1.4, tirets: true });
       const h = 4 * val * rampe(t, .3 + i * .25, 1.6 + i * .25); R.boite(x, -2 + h / 2, 0, 1.3, h, 1.3, c, { a: actif ? .85 : .5 });
