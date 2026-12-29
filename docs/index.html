@@ -139,6 +139,26 @@ canvas.vise{cursor:pointer}
   .fictif{font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Mode présentation : grands textes, lisibles au projecteur. Touche D : fiche détaillée. */
+@media (min-width:800px){
+body.pres{display:grid;height:100dvh;overflow:hidden;grid-template:auto minmax(0,1fr)/clamp(210px,18.5vw,360px) minmax(0,1fr) clamp(290px,29vw,620px);grid-template-areas:"tete tete tete" "liste scene fiche"}
+.pres .tete{padding:10px 24px;flex-wrap:nowrap}.pres .tete h1{flex:1;font-size:clamp(20px,1.7vw,34px)}.pres .progres{flex:0 1 340px}.pres .progres-texte{font-size:clamp(16px,1.25vw,24px)}
+.pres .liste{display:block;overflow:hidden auto;border:0;border-right:1px solid var(--trait);padding:8px 0}
+.pres .liste h2,.pres .liste li.cache,.pres .liste section.cache{display:none}
+.pres .liste ol{display:block}.pres .liste li,.pres .liste li:last-child{border-left:0;border-right:0}
+.pres .liste button{width:100%;white-space:normal;font-size:clamp(18px,1.5vw,30px);line-height:1.2;padding:clamp(9px,1.5vh,20px) 8px clamp(9px,1.5vh,20px) 0;font-weight:500;align-items:center}
+.pres .liste button b{font-size:clamp(20px,1.6vw,32px);min-width:34px}
+.pres .toile{height:auto;min-height:0;flex:1}.pres .fictif{font-size:clamp(14px,1vw,20px)}
+.pres .legende{font-size:clamp(19px,1.5vw,30px);line-height:1.35;min-height:2.7em;max-width:none}
+.pres #auto{display:none}
+.pres .commandes .btn{font-size:clamp(14px,1vw,20px);flex:none}
+.pres .fiche{overflow:hidden auto;border-left:1px solid var(--trait)}
+.pres .fiche header{padding:16px 24px 10px;max-width:none}.pres .fiche h2{font-size:clamp(28px,2.4vw,50px)}
+.pts{padding:0 24px}.pts div{border-top:1px solid var(--trait);padding:clamp(8px,1.5vh,20px) 0}
+.pts b{display:block;font:700 clamp(30px,2.9vw,62px)/1.12 var(--titre);color:var(--phase)}
+.pts span{display:block;font-size:clamp(20px,1.75vw,36px);line-height:1.25;color:var(--craie);margin-top:3px}
+}
 </style>
 </head>
 <body>
@@ -170,6 +190,7 @@ canvas.vise{cursor:pointer}
       <button class="btn" id="suivant" title="Flèche droite">Étape suivante</button>
       <button class="btn" id="auto" aria-pressed="false" title="Touche A">Lecture automatique</button>
       <button class="btn" id="pause" title="Barre d'espace"></button>
+      <button class="btn" id="details" aria-pressed="false" title="Touche D">Détails</button>
       <button class="btn pousse" id="globale" aria-pressed="false" title="Touche S">Vue globale</button>
     </div>
   </div>
@@ -380,7 +401,7 @@ exemple = np.array([[52, 60, 71],
 print(codes_lbp(exemple))            # [[30]]`,
   alternatives: [["LBP uniforme", "Regroupe les codes rares pour un histogramme bien plus court. Bonne piste d'allègement."], ["Matrices de cooccurrence (GLCM)", "Décrivent aussi la texture, avec un calcul plus lourd et plus de réglages."], ["Filtres de Gabor", "Sensibles à l'échelle et à l'orientation, mais il faut choisir toute une série de filtres."]],
   choix: `<p><b>Pourquoi LBP ?</b> Uniquement des comparaisons et des additions : c'est rapide, facile à expliquer et peu sensible à un changement uniforme de luminosité.</p>`,
-  resultat: { texte: "Un histogramme de texture par vignette.", champs: [["Variante de LBP utilisée","8 voisins, 256 codes"], "Performance avec LBP seul"] }
+  resultat: { texte: "Un histogramme de texture par vignette.", champs: [["Variante de LBP utilisée","8 voisins, 256 codes"], ["Accuracy avec LBP seul","94,7 % (1 681 erreurs)"]] }
 },
 /* ---------------------------------------------------------------- 6 */
 {
@@ -412,7 +433,7 @@ vecteur = extraire_hog(vignettes[0])
 print("Longueur du vecteur HOG :", vecteur.size)`,
   alternatives: [["Contours de Canny", "Montre où sont les bords, mais ne fournit pas directement un vecteur de taille fixe."], ["SIFT ou ORB", "Décrivent des points remarquables. Leur nombre change d'une image à l'autre, et une place vide en a très peu."], ["Pixels bruts", "Aucun calcul, mais un petit décalage de la voiture change tout le vecteur."]],
   choix: `<p><b>Pourquoi HOG ?</b> Il décrit bien les silhouettes, tolère de petits décalages et complète LBP : l'un lit la forme, l'autre la texture.</p>`,
-  resultat: { texte: "Un vecteur de forme par vignette, ajouté au vecteur LBP.", champs: [["Longueur du vecteur HOG","1 764"], ["Cellules / blocs / directions","8 × 8 / 16 × 16 / 9"], "Performance avec HOG seul", "Étude d'ablation (LBP, HOG, LBP + HOG)"] }
+  resultat: { texte: "Un vecteur de forme par vignette, ajouté au vecteur LBP.", champs: [["Longueur du vecteur HOG","1 764"], ["Cellules / blocs / directions","8 × 8 / 16 × 16 / 9"], ["Accuracy avec HOG seul","98,9 % (352 erreurs)"], ["Accuracy avec LBP + HOG","99,2 % (252 erreurs)"]] }
 },
 /* ---------------------------------------------------------------- 7 */
 {
@@ -484,7 +505,7 @@ accord = np.mean(maison == modele.predict(X_test))
 print("Décisions identiques :", accord)`,
   alternatives: [["<code>SVC(kernel=\"linear\")</code>", "Même type de frontière, mais plus lent quand les exemples sont nombreux."], ["<code>SGDClassifier</code>", "Apprend par petits paquets, pratique si les données ne tiennent pas en mémoire. Demande plus de réglages."], ["Perceptron", "S'arrête dès que les classes sont séparées, sans chercher la marge la plus large."]],
   choix: `<p><b>Pourquoi <code>LinearSVC</code> ?</b> Il est conçu pour les SVM linéaires, simple à utiliser et adapté au modèle léger demandé par le projet.</p>`,
-  resultat: { texte: "Un plan de séparation appris à partir des exemples.", champs: [["Valeur de C","1"], "Nombre d'itérations", "Nombre de vecteurs de support"] }
+  resultat: { texte: "Un plan de séparation appris à partir des exemples.", champs: [["Valeur de C","0,0003"], ["Nombre d'itérations","10 000 au maximum"], "Nombre de vecteurs de support"] }
 },
 /* ---------------------------------------------------------------- 9 */
 {
@@ -549,7 +570,7 @@ def annoter_parking(image, masques=MASQUES):
     return sortie`,
   alternatives: [["Décaler le seuil", "Exiger un score plus net avant d'annoncer « libre » évite d'envoyer un conducteur vers une place prise."], ["Ajouter une réponse « incertain »", "Utile quand le score est proche de zéro. Une personne peut alors vérifier."], ["Afficher une probabilité étalonnée", "Plus parlant, mais demande des données supplémentaires pour l'étalonnage."]],
   choix: `<p><b>Pourquoi le signe du score ?</b> C'est la règle naturelle du SVM linéaire. Elle est immédiate et correspond aux deux seules classes du projet.</p>`,
-  resultat: { texte: "Une réponse par place : Libre ou Occupée.", champs: [["Seuil de décision","0"], "Probabilité de chaque classe"] }
+  resultat: { texte: "Une réponse par place : Libre ou Occupée.", champs: [["Seuil de décision","0"], ["Probabilité de chaque classe","Aucune : le score n'est pas une probabilité"]] }
 },
 /* ---------------------------------------------------------------- 11 */
 {
@@ -610,7 +631,7 @@ for nom, valeur in mesures.items():
   objectif: `<p>Repérer les situations où le système risque de se tromper, pour l'utiliser en connaissance de cause.</p>`,
   role: `<p>Tout modèle a un domaine où il est fiable. Décrire ses limites fait partie du travail, au même titre que décrire son fonctionnement.</p>`,
   analogie: `<p>Des lunettes de soleil sont parfaites sur la plage et gênantes dans un tunnel. L'outil n'est pas mauvais : il n'a pas été prévu pour cette situation.</p>`,
-  principe: `<ul><li><b>Ombre</b> : son bord net ressemble au contour d'un objet.</li><li><b>Pluie</b> : les reflets changent la texture du bitume.</li><li><b>Nuit</b> : peu de contraste, donc peu de contours à lire.</li><li><b>Voiture mal cadrée</b> : elle déborde du masque, ou une voisine y entre.</li></ul>
+  principe: `<ul><li><b>Ombre</b> : son bord net ressemble au contour d'un objet.</li><li><b>Pluie</b> : les reflets changent la texture du bitume.</li><li><b>Nuit</b> : peu de contraste, donc peu de contours à lire.</li><li><b>Voiture mal cadrée</b> : elle déborde du masque, ou une voisine y entre.</li><li><b>Caméra inconnue</b> : le modèle apprend aussi l'aspect de chaque vue. C'est la limite la plus sérieuse.</li></ul>
   <p>Ces risques se déduisent du fonctionnement de la méthode. L'ombre, la nuit et le cadrage ont été simulés sur les vignettes de test.</p>`,
   theorie: `<p>Un modèle suppose que les images futures ressemblent à celles de l'apprentissage. Quand ce n'est plus vrai, on parle de <b>changement de distribution</b> :</p>
   <div class="formule">P<sub>apprentissage</sub>(x) ≠ P<sub>utilisation</sub>(x)</div>
@@ -642,7 +663,7 @@ for nom, modifier in TESTS.items():
     print(nom, "| part de décisions modifiées :", np.mean(changements))`,
   alternatives: [["Évaluer sur de vraies images difficiles", "La meilleure méthode, si l'on dispose d'images de nuit ou de pluie étiquetées."], ["Demander l'avis d'un agent du parking", "Fait remonter des cas auxquels on n'avait pas pensé, sans mesure chiffrée."]],
   choix: `<p><b>Pourquoi des difficultés simulées ?</b> Elles se testent tout de suite, avec les images déjà disponibles, et montrent où porter l'effort.</p>`,
-  resultat: { texte: "Part des décisions de test qui changent quand on simule la difficulté.", champs: [["Mauvais cadrage","15,6 %"], ["Nuit","4,0 %"], ["Ombre partielle","1,1 %"], "Pluie"] }
+  resultat: { texte: "Part des décisions de test qui changent quand on simule la difficulté, puis accuracy sur une caméra absente de l'apprentissage.", champs: [["Mauvais cadrage","15,6 %"], ["Nuit","4,0 %"], ["Ombre partielle","1,1 %"], ["Pluie","Non simulée"], ["Accuracy, caméra PUCPR non apprise","93,5 %"], ["Accuracy, caméra UFPR05 non apprise","88,6 %"], ["Accuracy, caméra UFPR04 non apprise","51,6 %"]] }
 },
 /* ---------------------------------------------------------------- 14 */
 {
@@ -801,7 +822,7 @@ const R = {
     this.textes.sort((a, b) => b.q.d - a.q.d);
     g.textAlign = "center"; g.textBaseline = "middle";
     for (const { q, s, o } of this.textes) {
-      const taille = Math.max(11, (o.taille || 15) * this.ech);
+      const taille = Math.max(document.body.classList.contains("pres") ? 15 : 11, (o.taille || 15) * this.ech * (document.body.classList.contains("pres") ? 1.2 : 1));
       g.globalAlpha = o.a ?? 1;
       g.font = `${o.gras === false ? 500 : 600} ${taille}px "Space Grotesk",system-ui,sans-serif`;
       const y = q.y + (o.dy || 0) * this.ech, l = g.measureText(s).width;
@@ -1214,7 +1235,7 @@ const SCENES = [
 
 /* 10 — Deux cartes */
 { duree: 13, cam: [-.18, .2, 13],
-  textes: [[0, "Le SVM rend un score. Il ne reste que deux réponses possibles."], [3, "Le score se place sur un axe : à gauche de zéro la place est libre, à droite elle est occupée."], [7, "La classe la plus probable est mise en évidence. Probabilité chiffrée : Non précisé."]],
+  textes: [[0, "Le SVM rend un score. Il ne reste que deux réponses possibles."], [3, "Le score se place sur un axe : à gauche de zéro la place est libre, à droite elle est occupée."], [7, "La classe choisie est mise en évidence. Le score n'est pas une probabilité."]],
   dessine(t, c, tour) {
     const o = tour % 2 ? 0 : 1, k = rampe(t, 7, 8.2), cible = o ? 2.4 : -2.4;
     [[0, -2.5, "Libre", VERT, V_LIBRE], [1, 2.5, "Occupée", ROUGE, V_OCC]].forEach(([id, x, nom, col, v]) => {
@@ -1576,7 +1597,54 @@ function boucle(ms) {
   avancer(dt); dessiner(); requestAnimationFrame(boucle);
 }
 
+/* --- Mode présentation --- */
+const CHOISIES = [0, 1, 4, 5, 6, 10, 11, 12];
+const TITRES = ["Les photos PKLot", "Le découpage", "L'image numérique", "Le prétraitement", "LBP : la texture", "HOG : la forme", "Le SVM linéaire", "L'apprentissage", "Une nouvelle place", "La décision", "Matrice de confusion", "Les résultats", "Les limites", "Les améliorations"];
+const POINTS = {
+  "-1": [["Entrée", "une photo ou une vidéo"], ["LBP + HOG + SVM", "du Machine Learning classique"], ["Sortie", "place libre ou occupée"]],
+  0: [["1 750 photos", "100 651 places étiquetées"], ["3 caméras", "PUCPR, UFPR04, UFPR05"], ["100 journées", "séparées entre apprentissage, validation et test"]],
+  1: [["Caméra fixe", "les places ne bougent pas"], ["4 coins", "un masque par place"], ["64 × 64 pixels", "une vignette par place"]],
+  2: [["0 à 255", "du noir au blanc"], ["64 × 64", "pixels par vignette"]],
+  3: [["Gris", "la couleur n'aide pas"], ["64 × 64", "même taille pour toutes"], ["Contraste étiré", "de 0 à 255"]],
+  4: [["8 voisins", "comparés au pixel central"], ["1 ou 0", "aussi clair, ou plus sombre"], ["256 valeurs", "pour décrire la texture"]],
+  5: [["Flèches", "où la lumière change"], ["8 × 8 pixels", "par cellule"], ["1 764 valeurs", "avec LBP : 2 020 au total"]],
+  6: [["1 place = 1 point", "2 020 valeurs"], ["1 plan", "sépare libre et occupée"], ["Grande marge", "C = 0,0003"]],
+  7: [["w et b", "les nombres à apprendre"], ["C = 0,0003", "choisi sur la validation"]],
+  8: [["2 020 valeurs", "mêmes calculs qu'à l'apprentissage"], ["1 score", "de quel côté du plan ?"]],
+  9: [["Score > 0", "place occupée"], ["Score < 0", "place libre"]],
+  10: [["252 erreurs", "sur 31 444 places de test"], ["202 FN", "occupée, annoncée libre"], ["50 FP", "libre, annoncée occupée"]],
+  11: [["99,2 %", "Accuracy"], ["99,1 %", "F1-score"], ["28 %", "d'erreurs de moins que HOG seul"]],
+  12: [["51,6 %", "accuracy sur UFPR04, si elle est inconnue"], ["88,6 % et 93,5 %", "sur UFPR05 et PUCPR, inconnues"], ["15,6 %", "décisions changées par un mauvais cadrage"]],
+  13: [["Cadrage", "décaler les vignettes d'apprentissage"], ["Vraie nuit", "ajouter des photos difficiles"], ["CNN", "comparer avec un petit réseau"]]
+};
+const enPres = () => document.body.classList.contains("pres") && innerWidth >= 800;
+const ficheDetaillee = afficherFiche;
+afficherFiche = function () {
+  if (!enPres()) return ficheDetaillee();
+  const n = etat.etape;
+  $("fiche").innerHTML = `<header><p>${n < 0 ? "Le projet" : "Étape " + (n + 1)}</p><h2>${n < 0 ? "De la photo à la décision" : TITRES[n]}</h2></header><div class="pts">${POINTS[n].map(([a, b]) => `<div><b>${a.replace("<", "&lt;")}</b><span>${b}</span></div>`).join("")}</div>`;
+  $("fiche").scrollTop = 0;
+};
+const allerSimple = aller;
+aller = function (n) {
+  const de = etat.etape;
+  if (enPres() && n >= 0 && !CHOISIES.includes(n)) {      // les flèches sautent les étapes non présentées
+    const saut = n > de ? CHOISIES.find(i => i > de) : [...CHOISIES].reverse().find(i => i < de);
+    if (Math.abs(n - de) === 1) n = saut ?? de;
+  }
+  allerSimple(n);
+  if (enPres()) { $("precedent").disabled = etat.etape <= 0; $("suivant").disabled = etat.etape >= 12; }
+};
+function modePres(oui) {
+  document.body.classList.toggle("pres", oui); $("details").setAttribute("aria-pressed", !oui);
+  document.querySelectorAll(".liste button").forEach(b => { const i = +b.dataset.etape; b.querySelector("span").textContent = oui ? TITRES[i] : ETAPES[i].titre; b.parentNode.classList.toggle("cache", !CHOISIES.includes(i)); });
+  afficherFiche(); dimensionner();
+}
+$("details").onclick = () => modePres(!document.body.classList.contains("pres"));
+addEventListener("keydown", ev => { if (ev.key.toLowerCase() === "d" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.target.matches("input,textarea,pre")) $("details").click(); });
+
 construireListe();
+modePres(true);
 dimensionner();
 const depart = /^#etape-(\d+)$/.exec(location.hash);
 aller(depart ? borne(+depart[1], 1, 14) - 1 : -1);
