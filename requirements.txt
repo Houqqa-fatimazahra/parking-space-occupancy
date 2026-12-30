@@ -1,8 +1,11 @@
 # Python 3.10 ou plus récent
-numpy>=1.24
+numpy>=2.0
 # OpenCV 5 n'inclut plus HOGDescriptor dans ce paquet : rester en version 4.
 opencv-python>=4.10,<5
-scikit-learn>=1.3
+# Version avec laquelle modeles/svm_lineaire.joblib a été entraîné
+scikit-learn==1.7.2
 joblib>=1.2
+# Application de démonstration
+streamlit>=1.50
 # Tests uniquement
 pytest>=7.4

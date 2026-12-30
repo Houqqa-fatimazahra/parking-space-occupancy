@@ -76,9 +76,19 @@ pip install -r requirements.txt
 python -m pytest
 ```
 
+## Application de démonstration
+
+Sous Windows, double-cliquez sur `lancer_app.bat`. La première fois, il installe les bibliothèques et demande internet. Sur les autres systèmes, une fois les dépendances installées :
+
+```bash
+streamlit run app.py
+```
+
+Choisissez une photo et sa caméra, puis cliquez sur « Analyser » : les places libres apparaissent en vert, les places occupées en rouge, avec leur nombre. Le modèle entraîné et cinq photos de l'ensemble de test (dossier `exemples/`) sont fournis, donc PKLot n'est pas nécessaire. L'application ne connaît que les trois caméras de PKLot, en 1280 × 720 pixels.
+
 ## Télécharger PKLot
 
-Le dataset est une dépendance externe : il n'est pas dans le dépôt. Les tests et la présentation fonctionnent sans lui. Les commandes `masques`, `entrainer` et `evaluer` en ont besoin.
+Le dataset est une dépendance externe : il n'est pas dans le dépôt. Les tests, la présentation et l'application fonctionnent sans lui. Les commandes `masques`, `entrainer` et `evaluer` en ont besoin.
 
 **1. Télécharger l'archive.** Prenez la version originale, `PKLot.tar.gz` (4,6 Go), sur le [site de ses auteurs](https://web.inf.ufpr.br/vri/databases/parking-lot-database/). Elle ne demande pas de compte. Si vous passez par Kaggle, vérifiez que chaque image de parking est accompagnée d'un fichier `.xml` : les versions converties dans un autre format d'annotation ne sont pas prises en charge.
 
@@ -199,6 +209,10 @@ Photo de l'ensemble de test, prise par la caméra UFPR05 le 12 avril 2013. Le mo
 ```text
 parking-space-occupancy/
 ├── main.py                    ligne de commande
+├── app.py                     application de démonstration (Streamlit)
+├── lancer_app.bat             installe et lance l'application sous Windows
+├── exemples/                  photos PKLot pour l'application
+├── modeles/                   modèle entraîné
 ├── requirements.txt           dépendances
 ├── parking/                   le pipeline, un module par étape
 │   ├── config.py              tous les réglages
@@ -220,7 +234,7 @@ parking-space-occupancy/
     └── captures/              images de ce README
 ```
 
-Les dossiers `donnees/` (PKLot) et `modeles/` (modèle entraîné) sont créés à l'utilisation et ne sont pas versionnés. `masques/` et `resultats/` sont mis à jour par les commandes.
+Le dossier `donnees/` (PKLot) est créé à l'utilisation et n'est pas versionné. `masques/`, `modeles/` et `resultats/` sont mis à jour par les commandes.
 
 ## Dépendances
 
@@ -230,6 +244,7 @@ Les dossiers `donnees/` (PKLot) et `modeles/` (modèle entraîné) sont créés 
 | OpenCV 4 | lecture des images, découpage, prétraitement, HOG |
 | Scikit-Learn | SVM linéaire, séparation des données, mesures |
 | joblib | sauvegarde du modèle |
+| Streamlit | application de démonstration |
 | pytest | tests |
 
 OpenCV doit rester en version 4 : le paquet `opencv-python` 5 n'inclut plus `HOGDescriptor`.
